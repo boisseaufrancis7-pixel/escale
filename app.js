@@ -149,7 +149,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='13';
+const APPV='14';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -542,7 +542,7 @@ ${err}<button class="btn pri" type="submit">${s.isNew?'Ajouter':'Enregistrer'}</
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Supprimer</button>`}${cancel}`)}
  if(s.type==='exp'){const x=s.x,P=t.people;return wrap(s.isNew?'Nouvelle dépense':'Modifier la dépense',`
 <div class="two"><label class="f">Montant<input type="text" inputmode="decimal" class="big" data-k="amtTxt" value="${esc(x.amtTxt)}" placeholder="0,00" autocomplete="off"></label>
-<label class="f">Monnaie<select data-k="cur" style="height:60px">${[...new Set([t.cur,t.home])].map(c=>`<option value="${c}" ${c===x.cur?'selected':''}>${c}</option>`).join('')}</select></label></div>
+<label class="f">Monnaie<select data-k="cur" style="height:60px">${[...new Set([t.cur,t.home,x.cur].filter(Boolean))].map(c=>`<option value="${c}" ${c===x.cur?'selected':''}>${c}</option>`).join('')}</select></label></div>
 <label class="f">Pour quoi?<input type="text" data-k="desc" value="${esc(x.desc)}" placeholder="Ex. : Souper au restaurant" maxlength="80"></label>
 <div class="two"><label class="f">Catégorie<select data-k="cat">${CATS.map(c=>`<option value="${c[0]}" ${c[0]===x.cat?'selected':''}>${c[1]}</option>`).join('')}</select></label>
 <label class="f">Payé par<select data-k="by">${P.map(p=>`<option value="${esc(p.id)}" ${p.id===x.by?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label></div>
