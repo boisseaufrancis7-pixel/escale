@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escale – ton voyage</title>
-<meta name="theme-color" content="#0E4A5C">
+<meta name="theme-color" content="#0B0B0B">
 <meta name="description" content="Planifie ton voyage en groupe : programme, carte, réservations et dépenses partagées.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -18,13 +18,13 @@
 /* VOICE: complice, clair, rassurant en voyage — un carnet de route qu'on garde dans la poche
    IDEA: la carte d'embarquement : un bandeau, des jours comme des escales, des montants nets
    PICTURE: le programme jour par jour et la balance des dépenses
-   COLOUR and TYPE: bleu lagon profond #0E4A5C, blanc, orange coucher de soleil #C2521D pour l'action; Sora + Inter
+   COLOUR and TYPE: noir #0B0B0B, blanc, rouge #D0101F pour l'action et ce qui est dû; Sora + Inter
    LAYOUT: une colonne d'appli, bandeau plein écran, onglets, bouton d'action collant en bas */
 :root{color-scheme:light dark;
---bg:light-dark(#F2F5F4,#06161c);--card:light-dark(#FFFFFF,#0d2630);--ink:light-dark(#10222A,#E9F1F2);
---mut:light-dark(#526670,#9FB4BB);--line:light-dark(#D7E1E1,#1f3d48);--band:#0E4A5C;
---sun:light-dark(#C2521D,#FF9A62);--sunS:light-dark(#FCEBE1,#3a1f12);--sea:light-dark(#0E6E86,#6BC8DE);--seaS:light-dark(#E1F1F4,#0f3340);
---ok:light-dark(#2D6A3E,#86D39C);--okS:light-dark(#E6F3E9,#143222);--acc:light-dark(#0E4A5C,#6BC8DE);--accI:light-dark(#FFFFFF,#06161c)}
+--bg:light-dark(#F4F4F4,#0B0B0B);--card:light-dark(#FFFFFF,#171717);--ink:light-dark(#0B0B0B,#F5F5F5);
+--mut:light-dark(#5C5C5C,#A8A8A8);--line:light-dark(#DEDEDE,#2E2E2E);--band:#0B0B0B;
+--sun:light-dark(#D0101F,#FF4D5A);--sunS:light-dark(#FDE7E9,#3A1014);--sea:light-dark(#0B0B0B,#F5F5F5);--seaS:light-dark(#EFEFEF,#232323);
+--ok:light-dark(#0B0B0B,#F5F5F5);--okS:light-dark(#EFEFEF,#262626);--acc:light-dark(#0B0B0B,#F5F5F5);--accI:light-dark(#FFFFFF,#0B0B0B)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -95,7 +95,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .empty{text-align:center;padding:24px 12px;color:var(--mut)}
 .note{border-radius:12px;padding:10px 14px;font-size:14px;background:var(--seaS);color:var(--sea);font-weight:500}
 .note.warn{background:var(--sunS);color:var(--sun)}
-.ov{position:fixed;inset:0;background:rgb(3 15 20/.55);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.6);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{background:var(--card);width:100%;max-width:680px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-height:92vh;overflow:auto}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 input[type=text],input[type=date],input[type=time],select,textarea,.inp{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:16px Inter,sans-serif;width:100%}
@@ -134,7 +134,7 @@ ol.route{list-style:none;margin:8px 0 0;padding:0}
 .stop{display:flex;gap:12px;align-items:flex-start;padding:6px 0}
 .stop.done .t1{text-decoration:line-through;color:var(--mut)}
 .rp{width:32px;height:32px;flex:none;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font:700 14px Sora,sans-serif;margin-top:2px}
-.rp.h{background:#10222A;box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--mut)}
+.rp.h{background:#FFFFFF;color:#0B0B0B;border:2.5px solid #0B0B0B}
 .leg{display:flex;gap:12px;align-items:center;padding:2px 0;font-size:14px}
 .ll{flex:none;align-self:stretch;min-height:48px;width:32px;background:linear-gradient(currentColor,currentColor) center/0 0 no-repeat;position:relative}
 .ll::before{content:'';position:absolute;left:14px;top:0;bottom:0;border-left:3px dotted;border-color:inherit}
@@ -143,6 +143,17 @@ ol.route{list-style:none;margin:8px 0 0;padding:0}
 .chip{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--acc);color:var(--accI);border-color:var(--acc)}
 .link{background:none;border:0;color:var(--sea);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+.band{border-bottom:4px solid #D0101F}
+.brand::after{content:"";width:9px;height:9px;border-radius:50%;background:#E5202F;margin-left:2px;align-self:flex-end;margin-bottom:6px}
+.pinm.ph{background:#FFFFFF!important;color:#0B0B0B;border:2.5px solid #0B0B0B}
+.demo-bar{background:#D0101F;color:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.demo-bar b{font-family:Sora,sans-serif}
+.demo-bar .row{flex-wrap:wrap;gap:8px}
+.demo-bar .btn{min-height:40px;font-size:14px;background:#fff;color:#0B0B0B;border-color:#fff}
+.demo-bar .btn.ghost{background:transparent;color:#fff;border-color:rgb(255 255 255/.6)}
+.democard{border:2px dashed var(--sun);background:var(--card)}
+a.card.row{display:flex}
+.rp{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--line)}
 </style>
 </head>
 <body>

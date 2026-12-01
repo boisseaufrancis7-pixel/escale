@@ -50,7 +50,7 @@ async function startFirebase(){
   const auth=authM.getAuth(app);await auth.authStateReady();if(!auth.currentUser)await authM.signInAnonymously(auth);
   F={db:fdb,...fsM};St.mode='fb';St.loaded=true;mine.forEach(watch);render()
  }catch(e){St.mode='fb';St.loaded=true;St.err=errMsg(e);render()}}
-function watch(tid){if(St.mode!=='fb'||!F||subs[tid])return;
+function watch(tid){if(tid==='demo'||St.mode!=='fb'||!F||subs[tid])return;
  subs[tid]=[F.onSnapshot(F.doc(F.db,'trips',tid),s=>{if(s.exists()){tripMap[tid]={...s.data(),id:tid};delete St.missing[tid]}else if(!s.metadata.fromCache){delete tripMap[tid];St.missing[tid]=1}refreshTrips();render()},e=>{St.err=errMsg(e);render()}),
   F.onSnapshot(F.collection(F.db,'trips',tid,'items'),s=>{St.items[tid]=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{})]}
 function unwatch(tid){(subs[tid]||[]).forEach(u=>u());delete subs[tid]}
@@ -61,11 +61,11 @@ const saveLoc=()=>{lsSet('escale-local',loc);syncLoc();render()};
 const W=p=>p.catch(e=>toast(errMsg(e)));
 const clean=o=>{const r={};for(const k in o)if(o[k]!==undefined)r[k]=o[k];return r};
 const Save={
- trip:t=>{const {id,...b}=clean(t);addMine(id);if(St.mode==='local'){loc.trips[id]={...b,id};return saveLoc()}
+ trip:t=>{if(t.id==='demo'){tripMap.demo={...t};return render()}const {id,...b}=clean(t);addMine(id);if(St.mode==='local'){loc.trips[id]={...b,id};return saveLoc()}
   tripMap[id]={...b,id};refreshTrips();watch(id);render();W(F.setDoc(F.doc(F.db,'trips',id),b))},
- item:(tid,it)=>{const {id,...b}=clean(it);if(St.mode==='local'){(loc.items[tid]=loc.items[tid]||{})[id]={...b,id};return saveLoc()}W(F.setDoc(F.doc(F.db,'trips',tid,'items',id),b))},
- del:(tid,id)=>{if(St.mode==='local'){if(loc.items[tid])delete loc.items[tid][id];return saveLoc()}W(F.deleteDoc(F.doc(F.db,'trips',tid,'items',id)))},
- delTrip:async tid=>{const list=St.items[tid]||[];forget(tid);
+ item:(tid,it)=>{if(tid==='demo'){const l=St.items.demo||[],i=l.findIndex(x=>x.id===it.id),c=clean(it);if(i>=0)l[i]=c;else l.push(c);St.items.demo=l.slice();return render()}const {id,...b}=clean(it);if(St.mode==='local'){(loc.items[tid]=loc.items[tid]||{})[id]={...b,id};return saveLoc()}W(F.setDoc(F.doc(F.db,'trips',tid,'items',id),b))},
+ del:(tid,id)=>{if(tid==='demo'){St.items.demo=(St.items.demo||[]).filter(x=>x.id!==id);return render()}if(St.mode==='local'){if(loc.items[tid])delete loc.items[tid][id];return saveLoc()}W(F.deleteDoc(F.doc(F.db,'trips',tid,'items',id)))},
+ delTrip:async tid=>{if(tid==='demo'){delete tripMap.demo;delete St.items.demo;return render()}const list=St.items[tid]||[];forget(tid);
   if(St.mode==='local'){delete loc.trips[tid];delete loc.items[tid];return saveLoc()}
   try{for(const i of list)await F.deleteDoc(F.doc(F.db,'trips',tid,'items',i.id));await F.deleteDoc(F.doc(F.db,'trips',tid))}catch(e){toast(errMsg(e))}render()}
 };
@@ -141,9 +141,45 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 /* ---------- Vues ---------- */
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
-const curT=()=>St.trips.find(t=>t.id===route());
+const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
 const modeLine=()=>St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs.':'';
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
+
+
+/* ---------- Voyage exemple (rien n'est enregistré en ligne) ---------- */
+function buildDemo(){
+ const d0=today(),st=addDays(d0,-2),D=n=>addDays(st,n),P=[{id:'p1',name:'Samuel'},{id:'p2',name:'Alexandra'},{id:'p3',name:'Léa'}];
+ const t={id:'demo',name:'Exemple : Lisbonne entre amis',dest:'Lisbonne, Portugal',start:st,end:D(6),people:P,home:'CAD',cur:'EUR',rate:1.55,rateAuto:false,rateDate:d0,budget:450000,created:0,geo:'Lisbonne, Portugal',lat:38.7223,lng:-9.1393};
+ tripMap.demo=t;ME.demo='p1';
+ let k=0;const id=()=>'d'+(++k);const L=[];
+ const act=(day,time,title,place,lat,lng,done,note)=>L.push({id:id(),type:'act',day,time,title,place,note:note||'',cost:0,cur:'EUR',done:!!done,t:k,geo:place?place+', '+t.dest:'',lat,lng});
+ act(D(0),'15:00','Arrivée et check-in','Rua Augusta 100',38.7100,-9.1370,1);
+ act(D(0),'19:30','Souper dans Alfama','Alfama',38.7118,-9.1300,1,'Réservé au nom de Samuel.');
+ act(D(1),'10:00','Tour en tram 28','Martim Moniz',38.7166,-9.1355,d0>D(1));
+ act(D(1),'12:00','Point de vue Senhora do Monte','Miradouro da Senhora do Monte',38.7194,-9.1327,d0>D(1));
+ act(D(2),'10:00','Château Saint-Georges','Castelo de São Jorge',38.7139,-9.1335);
+ act(D(2),'13:30','Pastéis de Belém','Pastéis de Belém',38.6975,-9.2032,0,'Prendre la file « à emporter », elle avance plus vite.');
+ act(D(2),'15:00','Tour de Belém','Torre de Belém',38.6916,-9.2160);
+ act(D(2),'19:00','Coucher de soleil au LX Factory','LX Factory',38.7037,-9.1786);
+ act(D(3),'09:30','Journée à Sintra : palais de Pena','Palácio da Pena, Sintra',38.7876,-9.3906);
+ act(D(4),'11:00','Plage à Cascais','Praia da Rainha, Cascais',38.6963,-9.4207);
+ act('', '','Océanorium','Oceanário de Lisboa',38.7635,-9.0937);
+ L.push({id:id(),type:'doc',kind:'vol',title:'Vol Montréal – Lisbonne',date:addDays(st,-1),time:'21:35',ref:'TP4K9Q',addr:'',note:'Bagage en soute inclus.',t:k});
+ L.push({id:id(),type:'doc',kind:'hotel',title:'Hôtel Baixa',date:st,time:'15:00',ref:'HB-20391',addr:'Rua Augusta 100, Lisbonne',note:'',t:k,geo:'Rua Augusta 100, Lisbonne',lat:38.7100,lng:-9.1370});
+ L.push({id:id(),type:'doc',kind:'vol',title:'Vol Lisbonne – Montréal',date:D(6),time:'13:10',ref:'TP7R2M',addr:'',note:'',t:k});
+ const exp=(date,desc,amount,cur,cat,by)=>L.push({id:id(),type:'exp',date,desc,amount,cur,cat,by,mode:'eq',split:['p1','p2','p3'],rate:cur==='EUR'?1.55:undefined,t:k});
+ exp(D(0),'Taxi de l’aéroport',3200,'EUR','transport','p2');
+ exp(D(0),'Souper dans Alfama',9600,'EUR','food','p1');
+ exp(D(1),'Billets de tram (journée)',1950,'EUR','transport','p3');
+ exp(D(0),'Hôtel Baixa (6 nuits)',126000,'CAD','lodge','p1');
+ exp(d0,'Entrées au château',4500,'EUR','act','p2');
+ L.push({id:id(),type:'pay',by:'p3',to:'p1',amount:20000,date:D(1),t:k});
+ ['Passeport valide au moins 6 mois après le retour','Assurance voyage','Prévenir la banque du voyage','Adaptateur de prise électrique (type F)'].forEach((x,i)=>L.push({id:id(),type:'todo',text:x,done:i<3,t:k}));
+ L.push({id:id(),type:'todo',text:'Télécharger la carte hors ligne de Lisbonne',done:false,t:k});
+ St.items.demo=L.map(clean);
+}
+const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple.</b> Explore et modifie tout ce que tu veux : rien n’est enregistré ni partagé.</div>
+<div class="row"><button class="btn" data-act="newtrip">Créer mon vrai voyage</button><a class="btn ghost" href="#">Quitter l’exemple</a></div></div>`;
 
 function home(){
  const ts=St.trips.slice().sort((a,b)=>(a.start||'').localeCompare(b.start||''));
@@ -152,6 +188,7 @@ function home(){
 <p class="tag">Le programme jour par jour, les endroits sur la carte, les réservations et les dépenses partagées entre vous.</p></div></div>
 <div class="wrap stack">${notes()}
 <div class="row" style="justify-content:space-between"><h2>Tes voyages</h2>${ts.length?`<button class="btn sm dark" data-act="newtrip">Nouveau voyage</button>`:''}</div>
+<a class="card democard row" href="#t-demo" style="text-decoration:none;color:inherit"><span class="ico s">${I.pin}</span><span class="grow"><span class="t1">Découvrir avec un voyage exemple</span><span class="sub">Lisbonne entre amis : programme, carte, itinéraires, dépenses. Aucun compte requis.</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></a>
 ${Object.keys(St.missing).filter(id=>mine.includes(id)).map(id=>`<div class="card row"><div class="grow sub">Un voyage a été supprimé par un des voyageurs.</div><button class="btn sm" data-act="forget" data-id="${esc(id)}">Retirer</button></div>`).join('')}
 ${!St.loaded?`<div class="card empty">Connexion…</div>`:ts.length?ts.map(t=>`<a class="card" href="#t-${esc(t.id)}"><div class="row"><div class="grow">
 <div style="font:700 18px Sora,sans-serif">${esc(t.name)}</div><div class="sub">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))}</div>
@@ -171,7 +208,7 @@ function tPlan(t){
  h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span></div><div class="card" style="padding:4px 14px">${ideas.length?ideas.map(row).join(''):`<div class="sub" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
  return h}
 
-const DAYC=['#C2521D','#0E6E86','#7A4FB5','#2D6A3E','#A86B00','#C23B6B','#3B5BA9'];
+const DAYC=['#D0101F','#0B0B0B','#8A8A8A','#7A0A14','#4A4A4A','#E0606A','#262626'];
 /* ---------- Itinéraire du jour : hébergement → activités ---------- */
 const MODES={foot:['À pied','walking',4.5],car:['Auto','driving',40],bike:['Vélo','bicycling',14]};
 let MODE=lsGet('escale-mode','foot');if(!MODES[MODE])MODE='foot';
@@ -250,7 +287,7 @@ async function mountMap(t){const slot=document.getElementById('mapslot');if(!slo
   if(key===lastKey)return;lastKey=key;layer.clearLayers();
   if(rt&&rt!=='loading'){if(!rt.approx){L.polyline(rt.geo,{color:'#ffffff',weight:8,opacity:.9}).addTo(layer);L.polyline(rt.geo,{color:col,weight:5,opacity:.95}).addTo(layer)}else L.polyline(rt.geo,{color:col,weight:3,opacity:.8,dashArray:'6 6'}).addTo(layer)}
   const seen={};stops.forEach(x=>{const k=x.lat+','+x.lng;if(x.kind==='hotel'&&seen[k])return;seen[k]=1;
-   L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:'<span class="pinm" style="background:'+(x.kind==='hotel'?'#10222A':col)+'">'+(x.kind==='hotel'?'H':x.n)+'</span>',iconSize:[30,30],iconAnchor:[15,15]})}).bindPopup('<b>'+esc(x.title)+'</b>'+(x.time?'<br>'+esc(x.time):'')).addTo(layer)});
+   L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:'<span class="pinm'+(x.kind==='hotel'?' ph':'')+'" style="background:'+(x.kind==='hotel'?'#fff':col)+'">'+(x.kind==='hotel'?'H':x.n)+'</span>',iconSize:[30,30],iconAnchor:[15,15]})}).bindPopup('<b>'+esc(x.title)+'</b>'+(x.time?'<br>'+esc(x.time):'')).addTo(layer)});
   const pts=stops.map(x=>[x.lat,x.lng]);
   if(pts.length>1)lmap.fitBounds(pts,{padding:[36,36],maxZoom:16});else if(pts.length===1)lmap.setView(pts[0],15);else if(typeof t.lat==='number')lmap.setView([t.lat,t.lng],12);else lmap.setView([30,0],2)
  }catch(e){slot.innerHTML='<div class="card empty">La carte ne peut pas se charger pour le moment (pas de connexion?).</div>'}}
@@ -368,7 +405,7 @@ function trip(t){
  return `<div class="band"><div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
 <h1>${esc(t.name)}</h1><p class="tag">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))} · ${t.people.length} voyageur${t.people.length>1?'s':''}</p>
 <div class="status">${esc(status(t))}${mine!==null&&St.items[t.id]?' · '+(mine>0?'tu récupères '+money(mine,t.home):mine<0?'tu dois '+money(-mine,t.home):'tu es quitte'):''}</div></div></div>
-<div class="wrap stack">${notes()}
+<div class="wrap stack">${t.id==='demo'?demoBar():notes()}
 ${!ME[t.id]?`<div class="card stack"><h3>Qui es-tu dans ce voyage?</h3><div class="row" style="flex-wrap:wrap;gap:8px">${t.people.map(p=>`<button class="btn sm" data-act="iam" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<button class="btn sm" data-act="newme">Je ne suis pas dans la liste</button></div></div>`:''}
 <div class="tabs"><div class="seg" role="group" aria-label="Sections du voyage">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-pressed="${V.tab===k}">${l}</button>`).join('')}</div></div>
 ${!St.items[t.id]?`<div class="card empty">Chargement…</div>`:body}
@@ -536,6 +573,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='delitem'){const x=V.sheet.x,full=(St.items[t.id]||[]).find(i=>i.id===x.id);V.sheet=null;paintSheet();Save.del(t.id,x.id);if(full){const c=JSON.parse(JSON.stringify(full));toast('Supprimé.',()=>Save.item(t.id,c))}}
  else if(a==='paid'){const it={id:uid(),type:'pay',by:b.dataset.f,to:b.dataset.t,amount:+b.dataset.c,date:today(),t:Date.now()};Save.item(t.id,it);toast('Remboursement noté.',()=>Save.del(t.id,it.id))}
  else if(a==='deltrip'){V.sheet={type:'deltrip'};paintSheet()}
+ else if(a==='invite'&&t&&t.id==='demo'){toast('Dans l’exemple, l’invitation est désactivée. Crée ton vrai voyage pour inviter tes amis.')}
  else if(a==='invite'){const link=inviteLink(t);if(navigator.share){try{await navigator.share({title:'Escale – '+t.name,text:'Rejoins notre voyage « '+t.name+' » sur Escale :',url:link});return}catch(err){if(err&&err.name==='AbortError')return}}
   let ok=false;try{await navigator.clipboard.writeText(link);ok=true}catch(err){}V.sheet={type:'invite',link,copied:ok};paintSheet()}
  else if(a==='copylink'){let ok=false;try{await navigator.clipboard.writeText(V.sheet.link);ok=true}catch(err){}V.sheet.copied=ok;paintSheet();if(!ok)toast('Copie impossible : sélectionne le lien à la main.')}
