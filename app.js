@@ -89,7 +89,7 @@ async function locateTrip(t){if(t.geo===t.dest)return;const g=await geocode(t.de
 const toHome=(t,cents,cur,rt)=>cur===t.home?cents:Math.round(cents*(rt||t.rate||1));
 const fmtRate=r=>String(Math.round(r*10000)/10000).replace('.',',');
 async function fetchRate(from,to){if(from===to)return 1;
- try{const r=await fetch('https://api.frankfurter.app/latest?from='+from+'&to='+to);if(r.ok){const j=await r.json();if(j&&j.rates&&j.rates[to])return j.rates[to]}}catch(e){}
+ try{const r=await fetch('https://api.frankfurter.dev/v1/latest?from='+from+'&to='+to);if(r.ok){const j=await r.json();if(j&&j.rates&&j.rates[to])return j.rates[to]}}catch(e){}
  try{const r=await fetch('https://open.er-api.com/v6/latest/'+from);if(r.ok){const j=await r.json();if(j&&j.rates&&j.rates[to])return j.rates[to]}}catch(e){}
  return null}
 const rateTried={};
