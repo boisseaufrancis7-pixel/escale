@@ -149,7 +149,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='15';
+const APPV='16';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -337,9 +337,24 @@ function dayBudget(t){const bud=t.budget||0,d0=today();if(!bud||d0>t.end)return 
  if(d0<t.start)return `<div class="card dbud">Budget par jour : <b>${money(Math.round(bud/days(t).length),t.home)}</b></div>`;
  const sp=items(t,'exp').filter(e=>e.date===d0).reduce((s,e)=>s+expHome(t,e),0),left=diffDays(d0,t.end)+1,allow=Math.round((bud-(tot-sp))/left),rem=allow-sp;
  return `<div class="card dbud">${allow<=0?'<span class="neg">Le budget du voyage est épuisé.</span>':rem>=0?`Il te reste <b>${money(rem,t.home)}</b> aujourd’hui`:`<span class="neg">Budget du jour dépassé de <b>${money(-rem,t.home)}</b></span>`}</div>`}
+/* ---------- Convertisseur ---------- */
+const CV={amt:'',rev:false};
+const fmtR=r=>String(Math.round(r*10000)/10000).replace('.',',');
+function convOut(t){const r=t.rate||1,from=CV.rev?t.home:t.cur,to=CV.rev?t.cur:t.home,c=parseAmt(CV.amt);
+ return {from,to,txt:c>0?money(Math.round(CV.rev?c/r:c*r),to):money(0,to)}}
+function convHtml(t){autoRate(t);
+ if(t.cur===t.home)return `<div class="card stack"><h2>Convertir</h2><div class="sub">Ce voyage utilise une seule monnaie (${esc(t.home)}). Choisis la monnaie sur place dans les réglages du voyage pour utiliser le convertisseur.</div><button class="btn" data-act="settings">Ouvrir les réglages</button></div>`;
+ const o=convOut(t),r=t.rate||1;
+ return `<div class="card stack conv"><label class="f" for="conv"><span>Montant en ${esc(o.from)} – ${esc(curName(o.from))}</span></label>
+<input id="conv" class="convin" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(CV.amt)}">
+<div class="convres" aria-live="polite">= <span id="cout">${o.txt}</span></div>
+<div class="cq">${[5,10,20,50,100].map(n=>`<button class="btn sm" data-act="cquick" data-v="${n}">${n}</button>`).join('')}</div>
+<button class="btn pri" data-act="cswap">⇅ Inverser : ${esc(o.to)} → ${esc(o.from)}</button>
+<div class="sub">1 ${esc(t.cur)} = ${fmtR(r)} ${esc(t.home)} · 1 ${esc(t.home)} = ${fmtR(1/r)} ${esc(t.cur)}${t.rateDate?' · taux du '+esc(fmtDay(t.rateDate)):''}</div></div>`}
 function tMoney(t){
  const b=balances(t),st=settle(b),sub=V.sub;
- let h=dayBudget(t)+`<div class="seg" role="group" aria-label="Argent"><button data-act="sub" data-v="list" aria-pressed="${sub==='list'}">Dépenses</button><button data-act="sub" data-v="bal" aria-pressed="${sub==='bal'}">Soldes${st.length?' ('+st.length+')':''}</button><button data-act="sub" data-v="bud" aria-pressed="${sub==='bud'}">Budget</button></div>`;
+ let h=dayBudget(t)+`<div class="seg" role="group" aria-label="Argent"><button data-act="sub" data-v="list" aria-pressed="${sub==='list'}">Dépenses</button><button data-act="sub" data-v="bal" aria-pressed="${sub==='bal'}">Soldes${st.length?' ('+st.length+')':''}</button><button data-act="sub" data-v="bud" aria-pressed="${sub==='bud'}">Budget</button><button data-act="sub" data-v="conv" aria-pressed="${sub==='conv'}">Convertir</button></div>`;
+ if(sub==='conv')return h+convHtml(t);
  if(sub==='list'){
   const l=[...items(t,'exp'),...items(t,'pay')].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0));
   if(!l.length)return h+`<div class="card empty">Aucune dépense. Ajoute la première avec le bouton en bas.</div>`;
@@ -627,9 +642,9 @@ function leftTxt(){const s=V.sheet;if(!s||s.type!=='exp')return '';const x=s.x,c
  const n=x.split.length;if(!(c>0)||!n)return '';let txt=money(Math.floor(c/n),x.cur)+' par personne';if(x.cur!==t.home)txt+=' (≈ '+money(Math.floor(toHome(t,c,x.cur)/n),t.home)+')';return txt}
 
 /* ---------- Rendu ---------- */
-function render(){const r=route(),t=curT();
+function render(){const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
  $('#app').innerHTML=r&&t?trip(t):r&&St.loaded&&(St.missing[r]||St.mode==='local')?`<div class="wrap"><div class="card empty stack" style="align-items:center"><div>Ce voyage n’existe plus.</div><a class="btn" href="#">Retour</a></div></div>`:home();
- if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
+ if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
 function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus()}}
 let tt;function toast(msg,undo){V.toast={msg,undo};paintToast();clearTimeout(tt);tt=setTimeout(()=>{V.toast=null;paintToast()},6000)}
 function paintToast(){$('#toast').innerHTML=V.toast?`<div class="toast"><span>${esc(V.toast.msg)}</span>${V.toast.undo?'<button data-act="undo">Annuler</button>':''}</div>`:''}
@@ -694,7 +709,8 @@ function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.form;
  if(f==='sheet')return submitSheet();
  if(f==='todo'){const t=curT(),inp=$('#todo'),v=(inp.value||'').trim();if(!v)return;Save.item(t.id,{id:uid(),type:'todo',text:v,done:false,t:Date.now()});setTimeout(()=>{const i=$('#todo');if(i)i.focus()},0)}});
-document.addEventListener('input',e=>{const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;const x=s.x;
+document.addEventListener('input',e=>{if(e.target.id==='conv'){CV.amt=e.target.value;const t=curT(),o=t&&convOut(t),c=$('#cout');if(o&&c)c.textContent=o.txt;return}
+ const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;const x=s.x;
  if(el.dataset.k&&el.tagName!=='SELECT')x[el.dataset.k]=el.value;
  else if(el.dataset.pp)x.people[+el.dataset.pp].name=el.value;
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
@@ -747,6 +763,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='cquick'){CV.amt=b.dataset.v;render();const i=$('#conv');if(i)i.focus()}
+ else if(a==='cswap'){CV.rev=!CV.rev;render();const i=$('#conv');if(i)i.focus()}
  else if(a==='lostadd'){openDoc(null);V.sheet.x.kind='hotel';paintSheet()}
  else if(a==='lostcopy'){const h=lostHotel(t);const txt=[h.title,h.addr,t.dest].filter(Boolean).join('\n');let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(err){}toast(ok?'Adresse copiée.':'Copie impossible.')}
  else if(a==='mapday'){V.mapDay=b.dataset.v;render()}
