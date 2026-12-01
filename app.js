@@ -80,7 +80,12 @@ const Save={
   if(St.mode==='local'){delete loc.trips[tid];delete loc.items[tid];return saveLoc()}
   try{for(const i of list)await F.deleteDoc(F.doc(F.db,'trips',tid,'items',i.id));await F.deleteDoc(F.doc(F.db,'trips',tid))}catch(e){toast(errMsg(e))}render()}
 };
-const inviteLink=t=>location.origin+location.pathname+'#join-'+t.id;
+const inviteLink=t=>location.origin+location.pathname+'?join='+t.id;
+// Navigateur intégré (Messenger, Facebook, Instagram…) : sa mémoire est séparée de l'appli Escale.
+const inApp=/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Snapchat|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
+const isAndroid=/Android/i.test(navigator.userAgent);
+const chromeLink=tid=>'intent://'+location.host+location.pathname+(tid&&tid!=='demo'?'?join='+tid:'')+'#Intent;scheme=https;package=com.android.chrome;end';
+const joinId=v=>{v=String(v||'').trim();const m=v.match(/join[-=]([a-z0-9]{16,})/i)||v.match(/#t-([a-z0-9]{16,})/i)||v.match(/^([a-z0-9]{16,})$/i);return m?m[1]:''};
 
 /* ---------- Localisation des lieux (OpenStreetMap) ---------- */
 const gq=[];let gbusy=false;
@@ -155,9 +160,9 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='18';
+const APPV='19';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
-function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
+function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
 
 /* ---------- Voyage exemple (rien n'est enregistré en ligne) ---------- */
@@ -227,13 +232,13 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
  let body='';
  if(!St.loaded)body=`<div class="card empty">Connexion…</div>`;
  else if(!ts.length)body=`<div class="welcome"><h2>Ton premier voyage commence ici.</h2><p class="sub">Le programme jour par jour, la carte, les réservations et les dépenses partagées entre amis, au même endroit.</p>
-<button class="btn pri full" data-act="newtrip">Créer un voyage</button><p class="sub" style="text-align:center;margin:0">ou ouvre le lien d’invitation qu’un ami t’a envoyé</p></div>
+<button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button></div>
 <div class="hsec">Découvrir</div>${demo}`;
  else{
   if(now.length)body+=`<div class="hsec">En cours</div>${now.map(cur).join('')}`;
   if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
   if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
-  body+=`<div class="hsec">Découvrir</div>${demo}`}
+  body+=`<button class="btn full" data-act="joinform">Rejoindre un voyage avec un lien</button><div class="hsec">Découvrir</div>${demo}`}
  return `<div class="band"><div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
 <div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
@@ -623,7 +628,8 @@ ${err}<button class="btn pri" type="submit">${s.isNew?'Ajouter':'Enregistrer'}</
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Supprimer la dépense</button>`}${cancel}`)}
  if(s.type==='pay'){const x=s.x;return wrap('Remboursement',`<div><b>${esc(nm(t,x.by))}</b> a remboursé <b>${esc(nm(t,x.to))}</b> : <span class="amt">${money(x.amount,t.home)}</span></div><div class="sub">${esc(fmtDay(x.date))}</div>
 <button type="button" class="btn danger" data-act="delitem">Supprimer ce remboursement</button><button type="button" class="btn" data-act="close">Fermer</button>`)}
- if(s.type==='invite')return wrap('Inviter les voyageurs',`<div class="sub">${s.copied?'Lien copié! ':''}Envoie ce lien dans la conversation du groupe. Chaque personne l’ouvre, choisit son prénom et voit le même voyage. Toute personne qui a le lien peut modifier le voyage.</div><div class="linkbox">${esc(s.link)}</div><button type="button" class="btn pri" data-act="copylink">Copier le lien</button><button type="button" class="btn" data-act="close">Fermer</button>`);
+ if(s.type==='join')return wrap('Rejoindre un voyage',`<div class="sub">Colle ici le lien d’invitation qu’un ami t’a envoyé. Le voyage sera ajouté à tes voyages, comme si tu l’avais créé.</div>${err}<label class="f">Lien d’invitation<input type="text" data-k="link" value="${esc(s.x.link)}" placeholder="https://…?join=…" autocomplete="off"></label><button type="button" class="btn" data-act="pastejoin">Coller le lien copié</button><button class="btn pri">Rejoindre</button>${cancel}`);
+ if(s.type==='invite')return wrap('Inviter les voyageurs',`<div class="sub">${s.copied?'Lien copié! ':''}Envoie ce lien dans la conversation du groupe. Chaque personne l’ouvre, choisit son prénom et le voyage reste dans son Escale, comme si elle l’avait créé. Toute personne qui a le lien peut modifier le voyage.</div><div class="linkbox">${esc(s.link)}</div><button type="button" class="btn pri" data-act="copylink">Copier le lien</button><button type="button" class="btn" data-act="close">Fermer</button>`);
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Retirer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation.</div><button type="button" class="btn pri" data-act="leaveok">Retirer</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
@@ -674,6 +680,7 @@ function openExp(e){const t=curT();
 
 /* ---------- Enregistrer ---------- */
 function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet()};
+ if(s.type==='join'){const id=joinId(x.link);if(!id)return bad('Ce lien ne ressemble pas à une invitation Escale. Copie le lien complet reçu de ton ami.');V.sheet=null;paintSheet();joinTrip(id);location.hash='t-'+id;return}
  if(s.type==='vlog'){if(s.busy)return;if(!x.title.trim())return bad('Donne un titre au souvenir.');
   const ids=x.photos.filter(id=>!x.removed.includes(id));
   x.newPhotos.forEach((p,i)=>{Save.item(t.id,{id:p.id,type:'doc',kind:'photo',data:p.data,w:p.w,h:p.h,vlog:x.id,t:Date.now()+i});ids.push(p.id)});
@@ -775,6 +782,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='joinform'){V.sheet={type:'join',x:{link:''}};paintSheet()}
+ else if(a==='pastejoin'){try{V.sheet.x.link=await navigator.clipboard.readText()}catch(err){V.sheet.err='Impossible de lire le presse-papiers : colle le lien à la main (appui long dans la case).'}paintSheet()}
  else if(a==='cquick'){CV.amt=b.dataset.v;render();const i=$('#conv');if(i)i.focus()}
  else if(a==='cswap'){convPair(t);[CV.from,CV.to]=[CV.to,CV.from];lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render()}
  else if(a==='lostadd'){openDoc(null);V.sheet.x.kind='hotel';paintSheet()}
@@ -796,7 +805,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='undo'&&V.toast&&V.toast.undo){const u=V.toast.undo;V.toast=null;paintToast();u()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&V.sheet){V.sheet=null;paintSheet()}});
-function handleHash(){const h=location.hash.slice(1);if(h.startsWith('join-')){const id=h.slice(5).replace(/[^a-z0-9]/gi,'');if(id.length>=16){addMine(id);watch(id);location.replace('#t-'+id);return true}}return false}
+function joinTrip(id){const isNew=!mine.includes(id);addMine(id);watch(id);if(isNew)setTimeout(()=>toast('Voyage ajouté à tes voyages. Il restera dans ton Escale.'),400)}
+function handleHash(){const q=new URLSearchParams(location.search).get('join');
+ if(q){const id=q.replace(/[^a-z0-9]/gi,'');history.replaceState(null,'',location.pathname+(id.length>=16?'#t-'+id:''));if(id.length>=16){joinTrip(id);return true}}
+ const h=location.hash.slice(1);if(h.startsWith('join-')){const id=h.slice(5).replace(/[^a-z0-9]/gi,'');if(id.length>=16){joinTrip(id);location.replace('#t-'+id);return true}}return false}
 window.addEventListener('online',()=>{St.offline=false;render()});window.addEventListener('offline',()=>{St.offline=true;render()});
 window.addEventListener('hashchange',()=>{if(handleHash())return;V.tab=null;V.sub='list';V.mapDay=null;V.sheet=null;paintSheet();render();scrollTo(0,0)});
 
