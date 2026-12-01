@@ -143,7 +143,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='11';
+const APPV='12';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -242,7 +242,7 @@ function tPlan(t){
  h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span></div><div class="card" style="padding:4px 14px">${ideas.length?ideas.map(row).join(''):`<div class="sub" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
  return h}
 
-const DAYC=['#D0101F','#0B0B0B','#8A8A8A','#7A0A14','#4A4A4A','#E0606A','#262626'];
+const DAYC=['#0A74B4','#E5484D','#0E2233','#38A3E0','#B45309','#6D28D9','#0F766E'];
 /* ---------- Itinéraire du jour : hébergement → activités ---------- */
 const MODES={foot:['À pied','walking',4.5],car:['Auto','driving',40],bike:['Vélo','bicycling',14]};
 let MODE=lsGet('escale-mode','foot');if(!MODES[MODE])MODE='foot';
@@ -339,7 +339,7 @@ function tMoney(t){
  if(sub==='bal'){
   const mx=Math.max(1,...Object.values(b).map(Math.abs));
   h+=`<div class="card"><h2 style="margin-bottom:4px">Soldes</h2>${t.people.map(p=>{const v=b[p.id]||0,pc=Math.abs(v)/mx*50;return `<div class="bal"><span style="font-weight:600;overflow-wrap:anywhere">${nmMe(t,p.id)}</span><span class="amt ${v>0?'pos':v<0?'neg':''}">${v>0?'récupère '+money(v,t.home):v<0?'doit '+money(-v,t.home):'quitte'}</span>
-<span class="track" aria-hidden="true"><span class="mid"></span><i style="${v>=0?'left:50%':'right:50%'};width:${pc}%;background:${v>=0?'var(--sea)':'var(--sun)'}"></i></span></div>`}).join('')}</div>
+<span class="track" aria-hidden="true"><span class="mid"></span><i style="${v>=0?'left:50%':'right:50%'};width:${pc}%;background:${v>=0?'var(--sea)':'var(--neg)'}"></i></span></div>`}).join('')}</div>
 <div class="card"><h2 style="margin-bottom:4px">Pour tout régler</h2>${st.length?st.map(s=>`<div class="settle"><span><b>${nmMe(t,s.from)}</b> doit <span class="amt neg">${money(s.cents,t.home)}</span> à <b>${nmMe(t,s.to)}</b></span><button class="btn sm" data-act="paid" data-f="${esc(s.from)}" data-t="${esc(s.to)}" data-c="${s.cents}">C’est payé</button></div>`).join(''):`<div class="sub" style="padding-top:6px">Tout le monde est quitte.</div>`}</div>
 <button class="btn full" data-act="copy">Copier le bilan pour l’envoyer au groupe</button>
 ${t.cur!==t.home?`<div class="sub">Montants en ${esc(t.home)}. Taux utilisé : 1 ${esc(t.cur)} = ${String(t.rate).replace('.',',')} ${esc(t.home)} (modifiable dans les réglages du voyage).</div>`:''}`;

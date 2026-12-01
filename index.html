@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escale – ton voyage</title>
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B0B0B" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#CFEAFB">
 <meta name="description" content="Planifie ton voyage en groupe : programme, carte, réservations et dépenses partagées.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -239,13 +238,41 @@ input[type=url]{min-height:48px;border-radius:12px;border:1px solid transparent;
 .vwin{width:100%;max-width:760px;display:flex;flex-direction:column;gap:12px;padding:16px;align-items:center}
 .vwin img{max-width:100%;max-height:72vh;border-radius:12px;object-fit:contain}
 .vnav{display:flex;gap:12px;align-items:center;color:#fff;font-weight:600}
+/* ---------- Style blanc et bleu ciel (toujours clair) ---------- */
+:root,:root[data-theme=dark]{color-scheme:light;
+--bg:#EAF6FD;--card:#FFFFFF;--ink:#0E2233;--mut:#51657A;--line:#D3E6F2;--band:#EAF6FD;
+--sun:#0A74B4;--sunS:#D7ECFA;--sea:#0E2233;--seaS:#E1F1FB;--ok:#0A74B4;--okS:#D7ECFA;--acc:#0A74B4;--accI:#FFFFFF;--neg:#C81E2B}
+body{background:linear-gradient(180deg,#CFEAFB 0,#EAF6FD 340px) no-repeat,#EAF6FD}
+.band{background:transparent}
+.brand::after{background:#0A74B4}
+.neg{color:var(--neg)}.pill.neg2{background:var(--neg);color:#fff}.pill.pos2{background:var(--sun);color:#fff}
+.btn.pri,.demo-bar .btn{color:#fff}
+.btn.onband{background:#FFFFFF;border-color:var(--line)}
+.status{background:#FFFFFF;color:var(--sun)}
+.fab .btn{background:var(--sun);border-color:var(--sun);color:#fff;box-shadow:0 8px 22px rgb(10 116 180/.3)}
+.bnav{background:#FFFFFF}
+.ico,.dblock,.nownext,.pill,.vvid{background:var(--bg)}
+.chk{border-color:#9DB9CC;background:#fff}
+.chk[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#fff}
+.seg{background:#FFFFFF}
+.chip{background:#FFFFFF}
+.card.hero{background:none;box-shadow:none}
+.wx{background:#FFFFFF}
+.vcard,.hlist,.nowcard,.welcome,.democard2,.card{background:#FFFFFF;box-shadow:0 1px 2px rgb(14 34 51/.05)}
+.card.democard{background:#FFFFFF}
+input[type=text],input[type=date],input[type=time],input[type=url],select,textarea,.inp{background:#F1F8FD;border:1px solid var(--line)}
+.sheet{background:#FFFFFF}
+.starpick button{background:#F1F8FD}.st svg{fill:#C9DCE8}.starpick button svg{fill:#C9DCE8}
+.st.on svg,.starpick button[aria-pressed=true] svg{fill:#F5A524}
+.pinm.ph,.rp.h{background:#fff!important;color:var(--ink);border-color:var(--ink)}
+.today{background:var(--sun)}
 </style>
 </head>
 <body>
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="firebase-config.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
