@@ -178,7 +178,7 @@ function buildDemo(){
  L.push({id:id(),type:'todo',text:'Télécharger la carte hors ligne de Lisbonne',done:false,t:k});
  St.items.demo=L.map(clean);
 }
-const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple.</b> Explore et modifie tout ce que tu veux : rien n’est enregistré ni partagé.</div>
+const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple</b> · explore et modifie tout, rien n’est enregistré.</div>
 <div class="row"><button class="btn" data-act="newtrip">Créer mon vrai voyage</button><a class="btn ghost" href="#">Quitter l’exemple</a></div></div>`;
 
 function home(){
@@ -378,7 +378,7 @@ function tToday(t){
   h+=`<div class="card hero"><div class="sub">Départ pour ${esc(t.dest)}</div><div class="cd">${n===1?'Demain!':n+' jours'}</div><div class="sub">${n===1?'C’est le grand départ.':'avant le départ, le '+esc(fmtLong(t.start))}</div></div>`;
   h+=wxCard(t);
   h+=`<button class="card row" data-act="tab" data-v="prep" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span class="ico">${I.tick}</span><span class="grow"><span class="t1">${todo.length?(left?'Il reste '+left+' chose'+(left>1?'s':'')+' à préparer':'Tout est prêt!'):'Prépare ta liste avant le départ'}</span><span class="sub">Ouvrir l’onglet Préparer</span></span></button>`}
- else if(inTrip){const i=ds.indexOf(d0);h+=`<div class="card hero"><div class="sub">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div><div class="cd">Jour ${i+1} <span style="font-size:20px;opacity:.7">sur ${ds.length}</span></div></div>`;h+=wxCard(t)}
+ else if(inTrip){const i=ds.indexOf(d0);h+=`<div class="card hero"><div class="cd">Jour ${i+1}</div><div class="sub">sur ${ds.length} · ${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div></div>`;h+=wxCard(t)}
  else{const tot=spent(t),st=settle(balances(t));
   h+=`<div class="card hero"><div class="sub">Voyage terminé</div><div class="cd">${money(tot,t.home)}</div><div class="sub">dépensés à ${t.people.length} · ${st.length?st.length+' remboursement'+(st.length>1?'s':'')+' à faire':'tout le monde est quitte'}</div></div>
 <button class="btn full dark" data-act="gobal">Voir qui doit quoi</button>`}
@@ -395,6 +395,11 @@ ${(()=>{const {stops}=dayStops(t,d0);if(stops.length<2)return '';const rt=getRou
 <div class="stats"><div class="card stat"><div class="big-n">${money(sp,t.home)}</div><div class="sub">dépensés aujourd’hui</div></div><button class="card stat" data-act="gobal" style="text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="big-n ${mine>0?'pos':mine<0?'neg':''}">${mine===null?'—':money(Math.abs(mine),t.home)}</div><div class="sub">${mine===null?'choisis ton prénom':mine>0?'on te doit':mine<0?'tu dois':'tu es quitte'}</div></button></div>`}
  return h}
 
+const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
+ plan:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+ map:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+ money:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
+ prep:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'};
 function trip(t){
  watch(t.id);
  if(!V.tab)V.tab='today';
@@ -407,10 +412,10 @@ function trip(t){
 <div class="status">${esc(status(t))}${mine!==null&&St.items[t.id]?' · '+(mine>0?'tu récupères '+money(mine,t.home):mine<0?'tu dois '+money(-mine,t.home):'tu es quitte'):''}</div></div></div>
 <div class="wrap stack">${t.id==='demo'?demoBar():notes()}
 ${!ME[t.id]?`<div class="card stack"><h3>Qui es-tu dans ce voyage?</h3><div class="row" style="flex-wrap:wrap;gap:8px">${t.people.map(p=>`<button class="btn sm" data-act="iam" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<button class="btn sm" data-act="newme">Je ne suis pas dans la liste</button></div></div>`:''}
-<div class="tabs"><div class="seg" role="group" aria-label="Sections du voyage">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-pressed="${V.tab===k}">${l}</button>`).join('')}</div></div>
 ${!St.items[t.id]?`<div class="card empty">Chargement…</div>`:body}
 <p class="foot">${esc(modeLine())}</p></div>
-${fab&&!St.ro?`<div class="fab"><button class="btn pri" data-act="${fab[0]}">${fab[1]}</button></div>`:''}`}
+${fab&&!St.ro?`<div class="fab"><button class="btn" data-act="${fab[0]}">+ ${fab[1]}</button></div>`:''}
+<nav class="bnav" aria-label="Sections du voyage"><div>${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" ${V.tab===k?'aria-current="page"':''}>${TABI[k]}<span>${l}</span></button>`).join('')}</div></nav>`}
 
 /* ---------- Formulaires ---------- */
 function sheetHtml(){

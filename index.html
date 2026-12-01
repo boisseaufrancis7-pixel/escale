@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escale – ton voyage</title>
-<meta name="theme-color" content="#0B0B0B">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0B0B" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Planifie ton voyage en groupe : programme, carte, réservations et dépenses partagées.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Escale">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -154,13 +155,49 @@ ol.route{list-style:none;margin:8px 0 0;padding:0}
 .democard{border:2px dashed var(--sun);background:var(--card)}
 a.card.row{display:flex}
 .rp{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--line)}
+/* ---------- Style A : Épuré (fond blanc, tuiles grises, barre d'onglets en bas) ---------- */
+:root{--bg:light-dark(#FFFFFF,#0B0B0B);--card:light-dark(#F5F5F5,#171717);--line:light-dark(#E6E6E6,#2A2A2A);--seaS:light-dark(#F0F0F0,#202020)}
+h1{font-size:clamp(28px,7.5vw,34px);font-weight:800;letter-spacing:-.6px;line-height:1.1}
+.band{background:var(--bg);color:var(--ink);border-bottom:0;padding:calc(18px + env(safe-area-inset-top)) max(5vw,18px) 4px}
+.band::after{display:none}
+.band .tag{color:var(--mut);opacity:1}
+.btn.onband{background:transparent;border-color:var(--line);color:var(--ink);border-radius:22px}
+.status{background:var(--sunS);color:var(--sun);font-size:13px;padding:5px 12px;margin-top:10px}
+.card{border-color:transparent;border-radius:18px}
+.card.democard{border:2px dashed var(--sun);background:var(--bg)}
+.sheet{background:var(--bg)}
+input[type=text],input[type=date],input[type=time],select,textarea,.inp{background:var(--card);border-color:transparent}
+.btn{border-radius:24px}
+.seg{background:var(--card);border-color:transparent;border-radius:16px}
+.seg button{border-radius:12px}
+.chip{background:var(--card);border-color:transparent}
+.ico{background:var(--bg)}
+.ico.s{background:var(--sunS)}
+.mapbox{border-color:transparent}
+.wrap{padding-bottom:200px}
+.fab{bottom:calc(64px + env(safe-area-inset-bottom));padding:8px max(4vw,16px);background:none}
+.fab .btn{background:var(--ink);color:var(--bg);border-color:var(--ink);border-radius:26px;min-height:52px;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgb(0 0 0/.18)}
+.bnav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:4px 6px calc(8px + env(safe-area-inset-bottom));z-index:6}
+.bnav div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:680px;margin:0 auto}
+.bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;background:none;border:0;color:var(--mut);font:600 11px Inter,sans-serif;cursor:pointer;padding:0}
+.bnav button[aria-current=page]{color:var(--sun);font-weight:700}
+.card.hero{background:none;padding:6px 2px 2px}
+.cd{font:800 clamp(40px,15vw,64px)/.95 Inter,sans-serif;letter-spacing:-2px;color:var(--ink)}
+.hero .sub{margin-top:6px}
+.demo-bar{border-radius:16px;background:var(--sunS);color:var(--ink);padding:12px 14px;gap:8px;font-size:14px}
+.demo-bar b{color:var(--sun)}
+.demo-bar .btn{background:var(--sun);color:var(--accI);border-color:var(--sun);min-height:40px}
+.demo-bar .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.chk{border:2px solid light-dark(#BDBDBD,#5A5A5A);background:var(--bg)}
+.chk[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.wx{background:var(--card)}
 </style>
 </head>
 <body>
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="firebase-config.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
