@@ -114,7 +114,8 @@ function settle(b){const cr=[],de=[];for(const id in b){if(b[id]>0)cr.push([id,b
  cr.sort((x,y)=>y[1]-x[1]);de.sort((x,y)=>y[1]-x[1]);const out=[];let i=0,j=0;
  while(i<de.length&&j<cr.length){const v=Math.min(de[i][1],cr[j][1]);if(v>0)out.push({from:de[i][0],to:cr[j][0],cents:v});de[i][1]-=v;cr[j][1]-=v;if(!de[i][1])i++;if(!cr[j][1])j++}
  return out}
-const items=(t,type)=>(St.items[t.id]||[]).filter(i=>i.type===type);
+const itype=i=>i.type==='doc'&&(i.kind==='vlog'||i.kind==='photo')?i.kind:i.type;
+const items=(t,type)=>(St.items[t.id]||[]).filter(i=>itype(i)===type);
 const spent=t=>items(t,'exp').reduce((s,e)=>s+expHome(t,e),0);
 const nm=(t,id)=>{const p=t.people.find(x=>x.id===id);return p?p.name:'(personne retirée)'};
 const nmMe=(t,id)=>esc(nm(t,id))+(ME[t.id]===id?'<span class="me">toi</span>':'');
@@ -142,7 +143,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='10';
+const APPV='11';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -177,6 +178,21 @@ function buildDemo(){
  L.push({id:id(),type:'pay',by:'p3',to:'p1',amount:20000,date:D(1),t:k});
  ['Passeport valide au moins 6 mois après le retour','Assurance voyage','Prévenir la banque du voyage','Adaptateur de prise électrique (type F)'].forEach((x,i)=>L.push({id:id(),type:'todo',text:x,done:i<3,t:k}));
  L.push({id:id(),type:'todo',text:'Télécharger la carte hors ligne de Lisbonne',done:false,t:k});
+ const pic=kind=>{try{const c=document.createElement('canvas');c.width=960;c.height=720;const g=c.getContext('2d');let gr;
+  if(kind==='sunset'){gr=g.createLinearGradient(0,0,0,720);gr.addColorStop(0,'#2b1b4d');gr.addColorStop(.55,'#e2583a');gr.addColorStop(.66,'#f7b566');g.fillStyle=gr;g.fillRect(0,0,960,720);
+   g.fillStyle='#ffd889';g.beginPath();g.arc(470,440,74,0,7);g.fill();g.fillStyle='#1b2746';g.fillRect(0,470,960,250);g.strokeStyle='rgba(255,216,137,.55)';g.lineWidth=5;
+   for(let i=0;i<7;i++){g.beginPath();g.moveTo(400-i*14,500+i*30);g.lineTo(540+i*14,500+i*30);g.stroke()}
+   g.fillStyle='#120c20';g.fillRect(690,270,96,200);g.fillRect(672,250,132,26);g.beginPath();g.moveTo(738,170);g.lineTo(690,250);g.lineTo(786,250);g.fill()}
+  else if(kind==='city'){gr=g.createLinearGradient(0,0,0,720);gr.addColorStop(0,'#7fc3ea');gr.addColorStop(1,'#d9f0fb');g.fillStyle=gr;g.fillRect(0,0,960,720);
+   const cols=['#e9c46a','#f4a261','#e76f51','#f1faee','#a8dadc','#e5989b'];for(let i=0;i<9;i++){const x=i*110-10,h=260+((i*53)%140);g.fillStyle=cols[i%cols.length];g.fillRect(x,560-h,104,h);g.fillStyle='#b5403a';g.fillRect(x-4,560-h-18,112,22);g.fillStyle='rgba(30,40,60,.55)';for(let r=0;r<3;r++)for(let q=0;q<3;q++)g.fillRect(x+14+q*30,560-h+30+r*62,18,32)}
+   g.fillStyle='#6b6b6b';g.fillRect(0,560,960,160);g.fillStyle='#f2c400';g.fillRect(250,470,420,140);g.fillStyle='#d9a800';g.fillRect(250,580,420,30);g.fillStyle='#bfe6ff';for(let q=0;q<5;q++)g.fillRect(272+q*78,492,58,52);g.fillStyle='#222';g.beginPath();g.arc(320,618,20,0,7);g.arc(600,618,20,0,7);g.fill()}
+  else{g.fillStyle='#f3e6d3';g.fillRect(0,0,960,720);g.fillStyle='#e9d6bc';g.beginPath();g.ellipse(480,380,420,250,0,0,7);g.fill();
+   [[300,300],[520,250],[700,360],[420,470],[620,500],[250,480]].forEach(([x,y])=>{g.fillStyle='#d9912f';g.beginPath();g.ellipse(x,y,96,70,0,0,7);g.fill();g.fillStyle='#f3c56b';g.beginPath();g.ellipse(x,y-4,74,52,0,0,7);g.fill();g.fillStyle='#7a3d10';[[-22,-10],[14,6],[-4,18],[26,-16]].forEach(([a,b])=>{g.beginPath();g.ellipse(x+a,y+b,12,8,0,0,7);g.fill()})})}
+  return c.toDataURL('image/jpeg',.82)}catch(e){return ''}};
+ const ph=(kind,vid)=>{const d=pic(kind);if(!d)return null;const pid=id();L.push({id:pid,type:'doc',kind:'photo',data:d,w:960,h:720,vlog:vid,t:k});return pid};
+ const v1=id(),v2=id();
+ L.push({id:v1,type:'doc',kind:'vlog',title:'Tour en tram 28',day:D(1),place:'Martim Moniz',desc:'Le tram jaune grimpe dans les ruelles d’Alfama. On s’est collés à la fenêtre tout le long : prendre le premier départ du matin pour éviter la file!',rating:5,videos:['https://www.youtube.com/results?search_query=tram+28+lisbonne'],photos:[ph('city',v1)].filter(Boolean),by:'p2',t:k});
+ L.push({id:v2,type:'doc',kind:'vlog',title:'Coucher de soleil et pastéis',day:D(1),place:'Belém',desc:'Des pastéis encore chauds, puis le soleil qui se couche derrière la tour. Meilleure soirée du voyage jusqu’ici.',rating:4,videos:[],photos:[ph('sunset',v2),ph('pastry',v2)].filter(Boolean),by:'p1',t:k});
  St.items.demo=L.map(clean);
 }
 const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple</b> · explore et modifie tout, rien n’est enregistré.</div>
@@ -413,17 +429,60 @@ ${(()=>{const {stops}=dayStops(t,d0);if(stops.length<2)return '';const rt=getRou
 <div class="stats"><div class="card stat"><div class="big-n">${money(sp,t.home)}</div><div class="sub">dépensés aujourd’hui</div></div><button class="card stat" data-act="gobal" style="text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="big-n ${mine>0?'pos':mine<0?'neg':''}">${mine===null?'—':money(Math.abs(mine),t.home)}</div><div class="sub">${mine===null?'choisis ton prénom':mine>0?'on te doit':mine<0?'tu dois':'tu es quitte'}</div></button></div>`}
  return h}
 
+/* ---------- Vlog : journal du voyage ---------- */
+const STAR='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
+const PLAY='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const stars=n=>[1,2,3,4,5].map(k=>`<span class="st${k<=n?' on':''}">${STAR}</span>`).join('');
+const purl={};
+function photoURL(p){if(!p||!p.data)return '';const k=p.id+':'+p.data.length;if(purl[k])return purl[k];
+ try{const c=p.data.indexOf(',');const mime=(p.data.slice(0,c).match(/data:([^;]+)/)||[])[1]||'image/jpeg';const bin=atob(p.data.slice(c+1));const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);purl[k]=URL.createObjectURL(new Blob([u8],{type:mime}))}catch(e){purl[k]=p.data}
+ return purl[k]}
+const photoMap=t=>Object.fromEntries(items(t,'photo').map(p=>[p.id,p]));
+async function shrink(file){const url=URL.createObjectURL(file);
+ try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  let max=1280,q=.72,out=null;
+  for(let k=0;k<6;k++){const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*sc)),h=Math.max(1,Math.round(img.naturalHeight*sc));
+   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+   out={data:c.toDataURL('image/jpeg',q),w,h};if(out.data.length<550000)break;max=Math.round(max*.8);q=Math.max(.45,q-.07)}
+  return out}finally{URL.revokeObjectURL(url)}}
+function vprov(u){try{const h=new URL(u).hostname.replace(/^www\./,'');
+ if(/youtube\.com|youtu\.be/.test(h))return 'YouTube';if(/tiktok/.test(h))return 'TikTok';if(/instagram/.test(h))return 'Instagram';
+ if(/photos\.google|photos\.app\.goo\.gl/.test(h))return 'Google Photos';if(/drive\.google/.test(h))return 'Google Drive';if(/facebook|fb\.watch/.test(h))return 'Facebook';if(/vimeo/.test(h))return 'Vimeo';return h}catch(e){return 'Vidéo'}}
+function ytId(u){try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1).split('/')[0];
+ else if(x.hostname.includes('youtube.com')){id=x.searchParams.get('v')||'';const m=x.pathname.match(/\/(shorts|embed|live)\/([\w-]+)/);if(m)id=m[2]}
+ return /^[\w-]{6,20}$/.test(id)?id:''}catch(e){return ''}}
+const videoLink=u=>{const id=ytId(u);return `<a class="vvid" href="${esc(u)}" target="_blank" rel="noopener">${id?`<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">`:`<span class="vplay">${PLAY}</span>`}<span class="grow"><b>Voir la vidéo</b><span class="sub" style="display:block">${esc(vprov(u))}</span></span></a>`};
+function tVlog(t){
+ const ds=days(t),P=photoMap(t),L=items(t,'vlog').sort((a,b)=>(b.day||'').localeCompare(a.day||'')||(b.t||0)-(a.t||0));
+ if(!L.length)return `<div class="welcome"><h2>Le journal de votre voyage</h2><p class="sub">Gardez vos souvenirs au même endroit : des photos, quelques mots, une note sur 5 et des liens vers vos vidéos. Tout le groupe les voit.</p><button class="btn pri full" data-act="newvlog">Ajouter un premier souvenir</button></div>`;
+ let h='',last=null;
+ L.forEach(v=>{if(v.day!==last){last=v.day;const i=ds.indexOf(v.day);h+=`<div class="hsec">${i>=0?'Jour '+(i+1)+' · ':''}${esc(v.day?fmtDay(v.day):'Sans date')}</div>`}
+  const ph=(v.photos||[]).map(id=>P[id]).filter(Boolean);
+  h+=`<article class="vcard">${ph.length?`<div class="vgrid n${Math.min(ph.length,4)}">${ph.slice(0,4).map((p,k)=>`<button class="vph" data-act="viewphoto" data-id="${esc(v.id)}" data-v="${k}" aria-label="Voir la photo ${k+1} sur ${ph.length}"><img src="${photoURL(p)}" alt="" loading="lazy">${k===3&&ph.length>4?`<span class="more">+${ph.length-4}</span>`:''}</button>`).join('')}</div>`:''}
+<div class="vbody"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div class="grow"><div class="t1" style="font-size:17px">${esc(v.title)}</div><div class="sub">${esc(nm(t,v.by))}${v.place?' · '+esc(v.place):''}</div></div>${v.rating?`<span class="stars" role="img" aria-label="Note : ${v.rating} sur 5">${stars(v.rating)}</span>`:''}</div>
+${v.desc?`<p class="vdesc">${esc(v.desc)}</p>`:''}${(v.videos||[]).map(videoLink).join('')}
+<button class="link" data-act="editvlog" data-id="${esc(v.id)}" style="align-self:flex-start;min-height:36px;padding:0">Modifier</button></div></article>`});
+ return h}
+function openVlog(v){const t=curT(),d0=today(),ds=days(t);
+ V.sheet={type:'vlog',isNew:!v,x:v?{...v,photos:[...(v.photos||[])],videos:[...(v.videos||[])],newPhotos:[],removed:[],place:v.place||'',desc:v.desc||''}
+  :{id:uid(),title:'',day:ds.includes(d0)?d0:(d0>t.end?t.end:t.start),place:'',desc:'',rating:0,videos:[],photos:[],newPhotos:[],removed:[],by:ME[t.id]||t.people[0].id,t:Date.now()}};paintSheet()}
+async function addPhotos(files){const s=V.sheet;if(!s||s.type!=='vlog')return;const x=s.x;
+ const room=10-x.photos.length-x.newPhotos.length,list=[...files].slice(0,Math.max(0,room));if(!list.length){s.err='Maximum 10 photos par souvenir.';return paintSheet()}
+ s.busy=true;s.err='';paintSheet();
+ for(const f of list){try{const r=await shrink(f);if(r)x.newPhotos.push({id:uid(),...r})}catch(e){s.err='Une photo n’a pas pu être lue (format non pris en charge).'}}
+ s.busy=false;if(V.sheet===s)paintSheet()}
 const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
  plan:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
  map:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
  money:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
+ vlog:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
  prep:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'};
 function trip(t){
  watch(t.id);
  if(!V.tab)V.tab='today';
- const tabs=[['today','Aujourd’hui'],['plan','Jours'],['map','Carte'],['money','Argent'],['prep','Préparer']];
- const body={today:tToday,plan:tPlan,map:tMap,money:tMoney,prep:tPrep}[V.tab](t);
- const fab={today:today()<=t.end?['newexp','J’ai payé quelque chose']:null,plan:['newact','Ajouter une activité'],money:['newexp','Ajouter une dépense']}[V.tab];
+ const tabs=[['today','Aujourd’hui'],['plan','Jours'],['map','Carte'],['money','Argent'],['vlog','Vlog'],['prep','Préparer']];
+ const body={today:tToday,plan:tPlan,map:tMap,money:tMoney,vlog:tVlog,prep:tPrep}[V.tab](t);
+ const fab={today:today()<=t.end?['newexp','J’ai payé quelque chose']:null,plan:['newact','Ajouter une activité'],money:['newexp','Ajouter une dépense'],vlog:items(t,'vlog').length?['newvlog','Ajouter un souvenir']:null}[V.tab];
  const b=balances(t),mine=ME[t.id]?b[ME[t.id]]||0:null;
  return `<div class="band"><div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
 <h1>${esc(t.name)}</h1><p class="tag">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))} · ${t.people.length} voyageur${t.people.length>1?'s':''}</p>
@@ -493,6 +552,24 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='invite')return wrap('Inviter les voyageurs',`<div class="sub">${s.copied?'Lien copié! ':''}Envoie ce lien dans la conversation du groupe. Chaque personne l’ouvre, choisit son prénom et voit le même voyage. Toute personne qui a le lien peut modifier le voyage.</div><div class="linkbox">${esc(s.link)}</div><button type="button" class="btn pri" data-act="copylink">Copier le lien</button><button type="button" class="btn" data-act="close">Fermer</button>`);
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Retirer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation.</div><button type="button" class="btn pri" data-act="leaveok">Retirer</button>${cancel}`);
+ if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
+  return `<div class="ov viewer" data-act="close"><div class="vwin" role="dialog" aria-modal="true" aria-label="Photo ${k+1} sur ${ph.length}"><img src="${photoURL(ph[k])}" alt="${esc(v.title)}"><div class="vnav"><button type="button" class="btn sm" data-act="phprev" ${k<=0?'disabled':''}>Précédente</button><span>${k+1} / ${ph.length}</span><button type="button" class="btn sm" data-act="phnext" ${k>=ph.length-1?'disabled':''}>Suivante</button></div><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>`}
+ if(s.type==='vlog'){const x=s.x,ds=days(t),P=photoMap(t),all=[...x.photos.map(id=>({id,src:photoURL(P[id])})),...x.newPhotos.map(p=>({id:p.id,src:photoURL(p)}))];
+  return wrap(s.isNew?'Nouveau souvenir':'Modifier le souvenir',`
+<label class="f">Titre<input type="text" data-k="title" value="${esc(x.title)}" placeholder="Ex. : Coucher de soleil à Belém" maxlength="80"></label>
+<div class="two"><label class="f">Jour<select data-k="day">${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
+<label class="f">Lieu (optionnel)<input type="text" data-k="place" value="${esc(x.place)}" maxlength="80"></label></div>
+<div class="f" style="font-size:14px;font-weight:600">Note<span class="starpick" role="group" aria-label="Note sur 5">${[1,2,3,4,5].map(n=>`<button type="button" data-act="star" data-v="${n}" aria-label="${n} étoile${n>1?'s':''}" aria-pressed="${x.rating>=n}">${STAR}</button>`).join('')}</span></div>
+<label class="f">Description<textarea data-k="desc" maxlength="2000" placeholder="Raconte ce moment…">${esc(x.desc)}</textarea></label>
+<div class="f" style="font-size:14px;font-weight:600">Photos (${all.length}/10)</div>
+<div class="pgrid">${all.map(p=>`<div class="pth"><img src="${p.src}" alt=""><button type="button" data-act="rmphoto" data-id="${esc(p.id)}" aria-label="Retirer cette photo">×</button></div>`).join('')}
+${all.length<10?`<label class="padd${s.busy?' busy':''}"><input type="file" accept="image/*" multiple data-file="vlog" hidden ${s.busy?'disabled':''}><b>${s.busy?'…':'+'}</b><span>${s.busy?'Préparation':'Ajouter'}</span></label>`:''}</div>
+<div class="f" style="font-size:14px;font-weight:600">Vidéos</div>
+${x.videos.map((u,i)=>`<div class="row" style="gap:8px"><span class="grow sub" style="overflow-wrap:anywhere">${esc(vprov(u))} · ${esc(u)}</span><button type="button" class="btn sm" data-act="rmvid" data-v="${i}">Retirer</button></div>`).join('')}
+${x.videos.length<5?`<div class="addrow"><input type="url" id="vidurl" placeholder="Lien YouTube, TikTok, Instagram…" aria-label="Lien de la vidéo" inputmode="url"><button type="button" class="btn dark" data-act="addvid">Ajouter</button></div>
+<div class="sub">Publie ta vidéo sur YouTube (non répertoriée), TikTok, Instagram ou Google Photos, puis colle le lien ici.</div>`:''}
+${err}<button class="btn pri" type="submit" ${s.busy?'disabled':''}>${s.isNew?'Publier le souvenir':'Enregistrer'}</button>
+${s.isNew?'':`<button type="button" class="btn danger" data-act="delvlog">Supprimer le souvenir</button>`}${cancel}`)}
  if(s.type==='deltrip')return wrap('Supprimer « '+esc(t.name)+' »?',`<div class="sub">Le programme, les réservations et les dépenses seront effacés. On ne peut pas annuler.</div><button type="button" class="btn pri" data-act="deltripok">Supprimer pour de bon</button>${cancel}`);
  if(s.type==='copy')return wrap('Bilan à envoyer',`<div class="sub">${s.copied?'Copié! Colle-le dans la conversation du groupe.':'Sélectionne le texte et copie-le.'}</div><textarea class="copy" readonly>${esc(s.text)}</textarea><button type="button" class="btn" data-act="close">Fermer</button>`);
  return ''}
@@ -522,6 +599,12 @@ function openExp(e){const t=curT();
 
 /* ---------- Enregistrer ---------- */
 function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet()};
+ if(s.type==='vlog'){if(s.busy)return;if(!x.title.trim())return bad('Donne un titre au souvenir.');
+  const ids=x.photos.filter(id=>!x.removed.includes(id));
+  x.newPhotos.forEach((p,i)=>{Save.item(t.id,{id:p.id,type:'doc',kind:'photo',data:p.data,w:p.w,h:p.h,vlog:x.id,t:Date.now()+i});ids.push(p.id)});
+  x.removed.forEach(id=>Save.del(t.id,id));
+  const it={id:x.id,type:'doc',kind:'vlog',title:x.title.trim(),day:x.day||'',place:(x.place||'').trim(),desc:(x.desc||'').trim().slice(0,2000),rating:x.rating||0,videos:x.videos.slice(0,5),photos:ids,by:x.by||ME[t.id]||t.people[0].id,t:x.t||Date.now()};
+  const isNew=s.isNew;V.sheet=null;paintSheet();Save.item(t.id,it);if(V.tab!=='vlog'){V.tab='vlog';render()}toast(isNew?'Souvenir publié.':'Souvenir modifié.');return}
  if(s.type==='me'){const n=($('#mename').value||'').trim();if(!n)return bad('Écris ton prénom.');if(t.people.some(p=>p.name.toLowerCase()===n.toLowerCase()))return bad('Ce prénom est déjà dans le voyage : choisis-le dans la liste.');
   const p={id:uid(),name:n};ME[t.id]=p.id;saveMe();V.sheet=null;paintSheet();Save.trip({...t,people:[...t.people,p]});toast('Bienvenue dans le voyage, '+n+'!');return}
  if(s.type==='trip'){
@@ -567,7 +650,7 @@ document.addEventListener('input',e=>{const s=V.sheet,el=e.target;if(!s||!el.clo
  else if(el.dataset.pp)x.people[+el.dataset.pp].name=el.value;
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
  const l=$('#left');if(l)l.textContent=leftTxt()});
-document.addEventListener('change',e=>{const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;const x=s.x;
+document.addEventListener('change',e=>{const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;if(el.dataset.file==='vlog'){if(el.files&&el.files.length)addPhotos(el.files);el.value='';return}const x=s.x;
  if(el.dataset.chk){x[el.dataset.chk]=el.checked}
  else if(el.dataset.k){x[el.dataset.k]=el.value;if(s.type==='trip'&&(el.dataset.k==='cur'||el.dataset.k==='home')){s.rateMsg='';paintSheet();sheetRate()}}
  else if(el.dataset.sp)x.split=el.checked?[...new Set([...x.split,el.dataset.sp])]:x.split.filter(i=>i!==el.dataset.sp);
@@ -601,6 +684,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   let ok=false;try{await navigator.clipboard.writeText(link);ok=true}catch(err){}V.sheet={type:'invite',link,copied:ok};paintSheet()}
  else if(a==='copylink'){let ok=false;try{await navigator.clipboard.writeText(V.sheet.link);ok=true}catch(err){}V.sheet.copied=ok;paintSheet();if(!ok)toast('Copie impossible : sélectionne le lien à la main.')}
  else if(a==='getrate')sheetRate();
+ else if(a==='newvlog')openVlog(null);
+ else if(a==='editvlog')openVlog(find());
+ else if(a==='star'){const n=+b.dataset.v;V.sheet.x.rating=V.sheet.x.rating===n?0:n;paintSheet()}
+ else if(a==='addvid'){const inp=$('#vidurl'),u=(inp&&inp.value||'').trim();let ok=false;try{ok=/^https?:$/.test(new URL(u).protocol)}catch(err){}
+  if(!ok){V.sheet.err='Colle un lien complet qui commence par https://';paintSheet();return}V.sheet.err='';V.sheet.x.videos.push(u);paintSheet()}
+ else if(a==='rmvid'){V.sheet.x.videos.splice(+b.dataset.v,1);paintSheet()}
+ else if(a==='rmphoto'){const x=V.sheet.x;if(x.photos.includes(id)){if(!x.removed.includes(id))x.removed.push(id);x.photos=x.photos.filter(p=>p!==id)}else x.newPhotos=x.newPhotos.filter(p=>p.id!==id);paintSheet()}
+ else if(a==='viewphoto'){V.sheet={type:'photo',vid:id,k:+b.dataset.v};paintSheet()}
+ else if(a==='phprev'){V.sheet.k--;paintSheet()}
+ else if(a==='phnext'){V.sheet.k++;paintSheet()}
+ else if(a==='delvlog'){const vid=V.sheet.x.id,full=(St.items[t.id]||[]).find(i=>i.id===vid);V.sheet=null;paintSheet();if(!full)return;
+  const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
+  ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='mapday'){V.mapDay=b.dataset.v;render()}
  else if(a==='mode2'){MODE=b.dataset.v;lsSet('escale-mode',MODE);render()}
  else if(a==='back'){BACK=!BACK;lsSet('escale-retour',BACK);render()}
