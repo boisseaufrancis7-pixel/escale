@@ -3,7 +3,12 @@
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CURS=[['CAD','Dollar canadien'],['USD','Dollar américain'],['EUR','Euro'],['GBP','Livre sterling'],['MXN','Peso mexicain'],['CHF','Franc suisse'],['JPY','Yen japonais'],['AUD','Dollar australien'],['DOP','Peso dominicain'],['CRC','Colón costaricien'],['CUP','Peso cubain'],['MAD','Dirham marocain'],['THB','Baht thaïlandais'],['VND','Dông vietnamien'],['ISK','Couronne islandaise'],['BRL','Réal brésilien'],['COP','Peso colombien'],['PEN','Sol péruvien']];
+const ISO='AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW'.split(' ');
+const POPC=['CAD','USD','EUR','GBP','MXN','CHF','JPY','AUD','NOK','SEK','DKK','ISK','DOP','CUP','CRC','MAD','THB','VND','BRL','COP','PEN','CNY','KRW','INR','NZD','TRY','EGP','ZAR'];
+const curDN=(()=>{try{return new Intl.DisplayNames(['fr-CA','fr'],{type:'currency'})}catch(e){return null}})();
+const curName=c=>{try{const n=curDN&&curDN.of(c);return n&&n!==c?n.charAt(0).toUpperCase()+n.slice(1):c}catch(e){return c}};
+const curOpt=(c,sel)=>`<option value="${c}" ${c===sel?'selected':''}>${c} – ${esc(curName(c))}</option>`;
+const curOptions=sel=>`<optgroup label="Les plus utilisées">${POPC.map(c=>curOpt(c,sel)).join('')}</optgroup><optgroup label="Toutes les monnaies">${ISO.filter(c=>!POPC.includes(c)).sort((a,b)=>curName(a).localeCompare(curName(b),'fr')).map(c=>curOpt(c,sel)).join('')}</optgroup>`;
 const money=(c,cur)=>{try{return (c/100).toLocaleString('fr-CA',{style:'currency',currency:cur||'CAD'})}catch(e){return (c/100).toFixed(2)+' '+cur}};
 const parseAmt=v=>{const n=parseFloat(String(v).replace(/[\s$€£]/g,'').replace(',','.'));return isFinite(n)?Math.round(n*100):NaN};
 const parseRate=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(n)&&n>0?n:NaN};
@@ -89,13 +94,14 @@ async function locateTrip(t){if(t.geo===t.dest)return;const g=await geocode(t.de
 const toHome=(t,cents,cur,rt)=>cur===t.home?cents:Math.round(cents*(rt||t.rate||1));
 const fmtRate=r=>String(Math.round(r*10000)/10000).replace('.',',');
 async function fetchRate(from,to){if(from===to)return 1;
- try{const r=await fetch('https://api.frankfurter.dev/v1/latest?from='+from+'&to='+to);if(r.ok){const j=await r.json();if(j&&j.rates&&j.rates[to])return j.rates[to]}}catch(e){}
- try{const r=await fetch('https://open.er-api.com/v6/latest/'+from);if(r.ok){const j=await r.json();if(j&&j.rates&&j.rates[to])return j.rates[to]}}catch(e){}
+ // On vérifie toujours que la réponse est bien pour la monnaie demandée (sinon on passe au service suivant).
+ try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+from+'&symbols='+to);if(r.ok){const j=await r.json();if(j&&j.base===from&&j.rates&&j.rates[to]>0)return j.rates[to]}}catch(e){}
+ try{const r=await fetch('https://open.er-api.com/v6/latest/'+from);if(r.ok){const j=await r.json();if(j&&j.result==='success'&&j.base_code===from&&j.rates&&j.rates[to]>0)return j.rates[to]}}catch(e){}
  return null}
 const rateTried={};
-async function autoRate(t){if(!t||t.cur===t.home||t.rateAuto===false||t.rateDate===today()||rateTried[t.id])return;rateTried[t.id]=1;
+async function autoRate(t){if(!t||t.id==='demo'||t.cur===t.home||t.rateAuto===false||rateTried[t.id])return;const fixed=lsGet('escale-ratefix-'+t.id,false);if(t.rateDate===today()&&fixed)return;rateTried[t.id]=1;
  const r=await fetchRate(t.cur,t.home);const cur=tripMap[t.id];if(!r||!cur)return;
- Save.trip({...cur,rate:Math.round(r*10000)/10000,rateDate:today(),rateAuto:true})}
+ lsSet('escale-ratefix-'+t.id,true);Save.trip({...cur,rate:Math.round(r*10000)/10000,rateDate:today(),rateAuto:true})}
 async function sheetRate(){const s=V.sheet;if(!s||s.type!=='trip')return;const x=s.x;if(x.cur===x.home)return;
  s.rateMsg='Recherche du taux du jour…';paintSheet();const r=await fetchRate(x.cur,x.home);if(V.sheet!==s)return;
  if(r){x.rateTxt=fmtRate(r);x.rateDate=today();s.rateMsg='Taux du jour trouvé : 1 '+x.cur+' = '+fmtRate(r)+' '+x.home+'.'}else s.rateMsg='Taux introuvable pour le moment : entre-le à la main.';paintSheet()}
@@ -143,7 +149,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='12';
+const APPV='13';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -507,8 +513,8 @@ function sheetHtml(){
 <div class="f" style="font-size:14px;font-weight:600">Qui part?</div>
 ${x.people.map((p,i)=>`<input type="text" class="inp" data-pp="${i}" value="${esc(p.name)}" placeholder="${i===0?'Ton prénom':'Prénom '+(i+1)}" aria-label="${i===0?'Ton prénom':'Prénom '+(i+1)}" maxlength="40">`).join('')}
 <button type="button" class="btn sm" data-act="morep">Ajouter une personne</button>
-<div class="two"><label class="f">Ta monnaie<select data-k="home">${CURS.map(c=>`<option value="${c[0]}" ${c[0]===x.home?'selected':''}>${c[0]} – ${c[1]}</option>`).join('')}</select></label>
-<label class="f">Monnaie sur place<select data-k="cur">${CURS.map(c=>`<option value="${c[0]}" ${c[0]===x.cur?'selected':''}>${c[0]} – ${c[1]}</option>`).join('')}</select></label></div>
+<div class="two"><label class="f">Ta monnaie<select data-k="home">${curOptions(x.home)}</select></label>
+<label class="f">Monnaie sur place<select data-k="cur">${curOptions(x.cur)}</select></label></div>
 ${x.cur!==x.home?`<div class="card stack" style="padding:14px;gap:10px;background:var(--bg)"><label class="f">Taux : 1 ${esc(x.cur)} = combien de ${esc(x.home)}?<input type="text" inputmode="decimal" data-k="rateTxt" value="${esc(x.rateTxt)}" placeholder="Ex. : 1,50"></label>
 ${s.rateMsg?`<div class="sub">${esc(s.rateMsg)}</div>`:''}<button type="button" class="btn sm" data-act="getrate">Obtenir le taux du jour</button>
 <label class="ck"><input type="checkbox" data-chk="rateAuto" ${x.rateAuto!==false?'checked':''}>Mettre à jour le taux automatiquement chaque jour</label>
