@@ -142,7 +142,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='9';
+const APPV='10';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -183,20 +183,37 @@ const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple</b> 
 <div class="row"><button class="btn" data-act="newtrip">Créer mon vrai voyage</button><a class="btn ghost" href="#">Quitter l’exemple</a></div></div>`;
 
 function home(){
- const ts=St.trips.slice().sort((a,b)=>(a.start||'').localeCompare(b.start||''));
- return `<div class="band"><div class="bin"><div class="brand">Escale</div>
-<h1 style="margin-top:14px">Ton voyage, du premier plan au dernier dollar.</h1>
-<p class="tag">Le programme jour par jour, les endroits sur la carte, les réservations et les dépenses partagées entre vous.</p></div></div>
+ const d0=today(),ts=St.trips.slice().sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+ const now=ts.filter(t=>t.start<=d0&&t.end>=d0),next=ts.filter(t=>t.start>d0),past=ts.filter(t=>t.end<d0).reverse();
+ const chev='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+ const mon=x=>D(x).toLocaleDateString('fr-CA',{month:'short'}).replace('.','');
+ const bal=t=>{if(!ME[t.id]||!St.items[t.id])return '';const v=balances(t)[ME[t.id]]||0;return v>0?`<span class="pill pos2">On te doit ${money(v,t.home)}</span>`:v<0?`<span class="pill neg2">Tu dois ${money(-v,t.home)}</span>`:`<span class="pill">Tu es quitte</span>`};
+ const row=(t,sub,muted)=>`<a class="hrow${muted?' muted':''}" href="#t-${esc(t.id)}"><span class="dblock"><b>${D(t.start).getDate()}</b><span>${esc(mon(t.start))}</span></span>
+<span class="grow"><span class="t1">${esc(t.name)}</span><span class="sub">${sub}</span></span>${chev}</a>`;
+ const cur=t=>{const ds=days(t),i=ds.indexOf(d0),nx=St.items[t.id]?nextUp(t):null;
+  return `<a class="nowcard" href="#t-${esc(t.id)}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="t1" style="font-size:18px">${esc(t.name)}</div><div class="sub">${esc(t.dest)}</div></div>${chev}</div>
+<div class="nowday">Jour ${i+1}<span> sur ${ds.length}</span></div>
+${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--sun)">${esc(untilTxt(nx))}</b></span><span class="t1">${nx.time?esc(nx.time)+' · ':''}${esc(nx.title)}</span></div>`:''}
+<div class="row" style="flex-wrap:wrap;gap:6px">${bal(t)}${St.items[t.id]?`<span class="pill">${money(spent(t),t.home)} dépensés</span>`:''}</div></a>`};
+ const demo=`<a class="hrow democard2" href="#t-demo"><span class="ico s">${I.pin}</span><span class="grow"><span class="t1">Voir un voyage exemple</span><span class="sub">Lisbonne entre amis · sans compte</span></span>${chev}</a>`;
+ let body='';
+ if(!St.loaded)body=`<div class="card empty">Connexion…</div>`;
+ else if(!ts.length)body=`<div class="welcome"><h2>Ton premier voyage commence ici.</h2><p class="sub">Le programme jour par jour, la carte, les réservations et les dépenses partagées entre amis, au même endroit.</p>
+<button class="btn pri full" data-act="newtrip">Créer un voyage</button><p class="sub" style="text-align:center;margin:0">ou ouvre le lien d’invitation qu’un ami t’a envoyé</p></div>
+<div class="hsec">Découvrir</div>${demo}`;
+ else{
+  if(now.length)body+=`<div class="hsec">En cours</div>${now.map(cur).join('')}`;
+  if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
+  if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
+  body+=`<div class="hsec">Découvrir</div>${demo}`}
+ return `<div class="band"><div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
+<div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
+<h1>Mes voyages</h1></div></div>
 <div class="wrap stack">${notes()}
-<div class="row" style="justify-content:space-between"><h2>Tes voyages</h2>${ts.length?`<button class="btn sm dark" data-act="newtrip">Nouveau voyage</button>`:''}</div>
-<a class="card democard row" href="#t-demo" style="text-decoration:none;color:inherit"><span class="ico s">${I.pin}</span><span class="grow"><span class="t1">Découvrir avec un voyage exemple</span><span class="sub">Lisbonne entre amis : programme, carte, itinéraires, dépenses. Aucun compte requis.</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></a>
 ${Object.keys(St.missing).filter(id=>mine.includes(id)).map(id=>`<div class="card row"><div class="grow sub">Un voyage a été supprimé par un des voyageurs.</div><button class="btn sm" data-act="forget" data-id="${esc(id)}">Retirer</button></div>`).join('')}
-${!St.loaded?`<div class="card empty">Connexion…</div>`:ts.length?ts.map(t=>`<a class="card" href="#t-${esc(t.id)}"><div class="row"><div class="grow">
-<div style="font:700 18px Sora,sans-serif">${esc(t.name)}</div><div class="sub">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))}</div>
-<div class="sub" style="margin-top:4px;color:var(--sea);font-weight:600">${esc(status(t))}${St.items[t.id]?' · '+money(spent(t),t.home)+' dépensés':''}</div></div>
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></div></a>`).join('')
- :`<div class="card empty stack" style="align-items:center"><div>Aucun voyage pour l’instant. Crée le tien, ou ouvre le lien d’invitation qu’un ami t’a envoyé.</div><button class="btn pri" data-act="newtrip">Planifier mon premier voyage</button></div>`}
-<p class="foot">${esc(modeLine())}</p></div>`}
+${body}
+<p class="foot">${esc(modeLine())}</p></div>
+${ts.length?`<div class="fab" style="bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><button class="btn" data-act="newtrip">+ Nouveau voyage</button></div>`:''}`}
 
 function tPlan(t){
  const acts=items(t,'act'),d0=today(),ds=days(t);
