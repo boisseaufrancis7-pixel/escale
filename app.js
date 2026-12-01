@@ -7,8 +7,14 @@ const ISO='AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND B
 const POPC=['CAD','USD','EUR','GBP','MXN','CHF','JPY','AUD','NOK','SEK','DKK','ISK','DOP','CUP','CRC','MAD','THB','VND','BRL','COP','PEN','CNY','KRW','INR','NZD','TRY','EGP','ZAR'];
 const curDN=(()=>{try{return new Intl.DisplayNames(['fr-CA','fr'],{type:'currency'})}catch(e){return null}})();
 const curName=c=>{try{const n=curDN&&curDN.of(c);return n&&n!==c?n.charAt(0).toUpperCase()+n.slice(1):c}catch(e){return c}};
-const curOpt=(c,sel)=>`<option value="${c}" ${c===sel?'selected':''}>${c} – ${esc(curName(c))}</option>`;
-const curOptions=sel=>`<optgroup label="Les plus utilisées">${POPC.map(c=>curOpt(c,sel)).join('')}</optgroup><optgroup label="Toutes les monnaies">${ISO.filter(c=>!POPC.includes(c)).sort((a,b)=>curName(a).localeCompare(curName(b),'fr')).map(c=>curOpt(c,sel)).join('')}</optgroup>`;
+// Pays de chaque monnaie : les 2 premières lettres du code = le pays, sauf exceptions ci-dessous.
+const regDN=(()=>{try{return new Intl.DisplayNames(['fr-CA','fr'],{type:'region'})}catch(e){return null}})();
+const CUR_X={EUR:['🇪🇺','Zone euro (France, Belgique, Espagne, Italie, Portugal, Allemagne…)'],USD:['🇺🇸','États-Unis (aussi Équateur, Salvador, Panama…)'],XOF:['🌍','Afrique de l’Ouest (Sénégal, Côte d’Ivoire, Mali, Bénin…)'],XAF:['🌍','Afrique centrale (Cameroun, Gabon, Congo, Tchad…)'],XCD:['🌴','Caraïbes de l’Est (Sainte-Lucie, Grenade, Antigua…)'],XPF:['🌴','Polynésie française, Nouvelle-Calédonie'],CHF:['🇨🇭','Suisse, Liechtenstein'],AUD:['🇦🇺','Australie'],NZD:['🇳🇿','Nouvelle-Zélande'],DKK:['🇩🇰','Danemark, Groenland'],ZAR:['🇿🇦','Afrique du Sud']};
+const curLand=c=>{if(CUR_X[c])return CUR_X[c][1];try{const r=regDN&&regDN.of(c.slice(0,2));return r&&r!==c.slice(0,2)?r:''}catch(e){return ''}};
+const curFlag=c=>CUR_X[c]?CUR_X[c][0]:String.fromCodePoint(...[...c.slice(0,2)].map(x=>127397+x.charCodeAt(0)));
+const curLabel=c=>{const l=curLand(c);return curFlag(c)+' '+(l?l+' – ':'')+curName(c)+' ('+c+')'};
+const curOpt=(c,sel)=>`<option value="${c}" ${c===sel?'selected':''}>${esc(curLabel(c))}</option>`;
+const curOptions=sel=>`<optgroup label="Les plus utilisées">${POPC.map(c=>curOpt(c,sel)).join('')}</optgroup><optgroup label="Tous les pays (de A à Z)">${ISO.filter(c=>!POPC.includes(c)).sort((a,b)=>(curLand(a)||curName(a)).localeCompare(curLand(b)||curName(b),'fr')).map(c=>curOpt(c,sel)).join('')}</optgroup>`;
 const money=(c,cur)=>{try{return (c/100).toLocaleString('fr-CA',{style:'currency',currency:cur||'CAD'})}catch(e){return (c/100).toFixed(2)+' '+cur}};
 const parseAmt=v=>{const n=parseFloat(String(v).replace(/[\s$€£]/g,'').replace(',','.'));return isFinite(n)?Math.round(n*100):NaN};
 const parseRate=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(n)&&n>0?n:NaN};
@@ -149,7 +155,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='17';
+const APPV='18';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -349,10 +355,10 @@ function convRate(t){const [f,to]=convPair(t);if(f===to)return {r:1};
 function convOut(t){const [f,to]=convPair(t),x=convRate(t),c=parseAmt(CV.amt);
  return {from:f,to,x,txt:x.r?money(c>0?Math.round(c*x.r):0,to):'—'}}
 function convHtml(t){const o=convOut(t),x=o.x;
- return `<div class="card stack conv"><label class="f">De<select data-cv="from">${curOptions(o.from)}</select></label>
+ return `<div class="card stack conv"><label class="f">De<select data-cv="from">${curOptions(o.from)}</select></label><div class="curinfo">${curFlag(o.from)} <b>${esc(curName(o.from))}</b> (${esc(o.from)})${curLand(o.from)?'<br>'+esc(curLand(o.from)):''}</div>
 <input id="conv" class="convin" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(CV.amt)}" aria-label="Montant en ${esc(o.from)}">
 <button class="btn sm" data-act="cswap" aria-label="Inverser les monnaies">⇅ Inverser</button>
-<label class="f">Vers<select data-cv="to">${curOptions(o.to)}</select></label>
+<label class="f">Vers<select data-cv="to">${curOptions(o.to)}</select></label><div class="curinfo">${curFlag(o.to)} <b>${esc(curName(o.to))}</b> (${esc(o.to)})${curLand(o.to)?'<br>'+esc(curLand(o.to)):''}</div>
 <div class="convres" aria-live="polite">= <span id="cout">${o.txt}</span></div>
 <div class="cq">${[5,10,20,50,100].map(n=>`<button class="btn sm" data-act="cquick" data-v="${n}">${n}</button>`).join('')}</div>
 <div class="sub">${x.r?`1 ${esc(o.from)} = ${fmtR(x.r)} ${esc(o.to)} · 1 ${esc(o.to)} = ${fmtR(1/x.r)} ${esc(o.from)}${x.d?' · taux du '+esc(fmtDay(x.d)):''}`:x.busy?'Recherche du taux…':'Taux introuvable : il faut du réseau la première fois pour cette paire de monnaies.'}</div></div>`}
