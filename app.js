@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='27';
+const APPV='28';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -699,7 +699,11 @@ function applyActMove(t,id,day,ids){const L=items(t,'act'),by=Object.fromEntries
 const pinOk=v=>/^[0-9]{4}$/.test(v||'');
 async function setPin(t,pin){if(St.mode!=='fb'||t.id==='demo'){Save.trip({...t,locked:true,pin});return true}
  if(navigator.onLine===false)throw new Error('offline');
- await F.setDoc(F.doc(F.db,'trips',t.id,'lock','pin'),{pin});await F.updateDoc(F.doc(F.db,'trips',t.id),{locked:true});return true}
+ const perm=e=>String(e&&(e.code||e.message)||e).includes('permission');
+ let exists=false;try{await F.setDoc(F.doc(F.db,'trips',t.id,'lock','pin'),{pin})}catch(e){if(!perm(e))throw e;exists=true}
+ // Test : seules les nouvelles règles acceptent « locked ». Refusé = règles Firebase pas publiées.
+ try{await F.updateDoc(F.doc(F.db,'trips',t.id),{locked:true})}catch(e){if(perm(e))throw new Error('rules');throw e}
+ if(exists)throw new Error('exists');return true}
 async function deleteAll(t,pin){const tid=t.id;
  if(tid==='demo'){forget('demo');return true}
  if(St.mode!=='fb'){if(t.pin&&t.pin!==pin)return false;await Save.delTrip(tid);return true}
@@ -944,7 +948,10 @@ function openExp(e){const t=curT();
 function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet()};
  if(s.type==='deltrip'){if(s.busy)return;const off=()=>bad('Il faut du réseau pour cette action.');
   if(!t.locked&&!x.setting&&t.id!=='demo'){if(!pinOk(x.pin))return bad('Le code doit avoir 4 chiffres.');if(x.pin!==x.pin2)return bad('Les deux codes ne sont pas pareils.');
-   s.busy=true;setPin(t,x.pin).then(()=>{s.busy=false;x.setting=true;x.pin='';x.pin2='';s.err='';toast('Code enregistré. Garde-le bien!');paintSheet()}).catch(e=>{s.busy=false;if(String(e.message||e).includes('offline'))return off();x.setting=true;x.pin='';x.pin2='';bad('Ce voyage a déjà un code de suppression : entre-le ci-dessous.')});return}
+   s.busy=true;setPin(t,x.pin).then(()=>{s.busy=false;x.setting=true;x.pin='';x.pin2='';s.err='';toast('Code enregistré. Garde-le bien!');paintSheet()}).catch(e=>{s.busy=false;const m=String(e&&e.message||e);if(m.includes('offline'))return off();
+   if(m.includes('rules'))return bad('Firebase a refusé d’enregistrer le code : les nouvelles règles ne sont pas publiées dans la console Firebase (Firestore › Règles › Publier).');
+   if(m.includes('exists')){x.setting=true;x.pin='';x.pin2='';return bad('Ce voyage a déjà un code de suppression : entre-le ci-dessous.')}
+   bad('Erreur Firebase : '+m)});return}
   if(t.id!=='demo'&&!pinOk(x.pin))return bad('Entre le code de 4 chiffres.');
   s.busy=true;s.err='';paintSheet();deleteAll(t,x.pin).then(ok=>{s.busy=false;if(!ok)return bad('Code incorrect.');V.sheet=null;paintSheet();location.hash='';toast('Voyage supprimé pour tout le monde.')}).catch(e=>{s.busy=false;String(e.message||e).includes('offline')?off():bad('La suppression n’a pas marché. Réessaie avec du réseau.')});return}
  if(s.type==='links')return;
