@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='28';
+const APPV='29';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -845,7 +845,7 @@ ${s.rateMsg?`<div class="sub">${esc(s.rateMsg)}</div>`:''}<button type="button" 
 <label class="ck"><input type="checkbox" data-chk="rateAuto" ${x.rateAuto!==false?'checked':''}>Mettre à jour le taux automatiquement chaque jour</label>
 <div class="sub">Chaque dépense garde le taux du jour où elle a été ajoutée : les comptes déjà faits ne bougent pas.</div></div>`:''}
 <label class="f">Budget total du groupe (${esc(x.home)}, optionnel)<input type="text" inputmode="decimal" data-k="budTxt" value="${esc(x.budTxt)}" placeholder="Ex. : 4000"></label>
-${s.isNew?`<label class="f">Code de suppression (4 chiffres)<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}" placeholder="Ex. : 2580"></label><div class="sub">Il servira à supprimer le voyage pour tout le monde. Garde-le pour toi : tes amis pourront seulement retirer le voyage de leur téléphone.</div>`:''}
+${s.isNew?`<label class="f">Code de suppression (4 chiffres)<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}" placeholder="Ex. : 2580"></label><div class="sub">Il servira à supprimer le voyage pour tout le monde. Garde-le pour toi : tes amis pourront seulement retirer le voyage de leur téléphone.</div>`:''}
 ${err}<button class="btn pri" type="submit">${s.isNew?'Créer le voyage':'Enregistrer'}</button>
 ${s.isNew?'':`<button type="button" class="btn" data-act="export">Sauvegarder le voyage (fichier)</button><button type="button" class="btn" data-act="leave">Supprimer de mon téléphone</button><div class="sub">Le voyage reste pour les autres.</div><button type="button" class="btn danger" data-act="deltrip">Supprimer pour tout le monde</button><div class="sub">${x.locked?'Demande le code de suppression à 4 chiffres.':'Aucun code de suppression : tu devras d’abord en choisir un.'}</div>`}${cancel}`)}
  if(s.type==='act'){const x=s.x,ds=days(t);return wrap(s.isNew?'Nouvelle activité':'Modifier l’activité',`
@@ -911,11 +911,11 @@ ${x.videos.length<5?`<div class="addrow"><input type="url" id="vidurl" placehold
 ${err}<button class="btn pri" type="submit" ${s.busy?'disabled':''}>${s.isNew?'Publier le souvenir':'Enregistrer'}</button>
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delvlog">Supprimer le souvenir</button>`}${cancel}`)}
  if(s.type==='deltrip'){const x=s.x;if(!t.locked&&!x.setting&&t.id!=='demo')return wrap('Choisir un code de suppression',`<div class="sub">Ce voyage n’a pas encore de code. Choisis-en un de 4 chiffres : il faudra le donner pour supprimer le voyage pour tout le monde. Le premier code choisi ne peut plus être changé.</div>${err}
-<label class="f">Code (4 chiffres)<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label><label class="f">Répète le code<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin2" value="${esc(x.pin2||'')}"></label>
+<label class="f">Code (4 chiffres)<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label><label class="f">Répète le code<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin2" value="${esc(x.pin2||'')}"></label>
 <button class="btn pri" type="submit">Enregistrer le code</button>${cancel}`);
   return wrap('Supprimer « '+esc(t.name)+' » pour tout le monde?',`<div class="sub">Le programme, les réservations, les dépenses et le Vlog seront effacés pour tous les voyageurs. On ne peut pas annuler.</div>
 <button type="button" class="btn" data-act="export">D’abord, sauvegarder le voyage (fichier)</button>${err}
-${t.id==='demo'?'':`<label class="f">Code de suppression<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label>`}
+${t.id==='demo'?'':`<label class="f">Code de suppression<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label>`}
 <button class="btn danger" type="submit"${s.busy?' disabled':''}>${s.busy?'Suppression…':'Supprimer pour de bon'}</button>${cancel}`)}
  if(s.type==='links')return wrap('Mes liens',`<div class="sub">Copie ce texte (appui long) et garde-le dans tes notes ou envoie-le-toi.</div><textarea rows="10" readonly style="font-size:14px">${esc(s.text)}</textarea>${cancel}`);
  if(s.type==='copy')return wrap('Bilan à envoyer',`<div class="sub">${s.copied?'Copié! Colle-le dans la conversation du groupe.':'Sélectionne le texte et copie-le.'}</div><textarea class="copy" readonly>${esc(s.text)}</textarea><button type="button" class="btn" data-act="close">Fermer</button>`);
