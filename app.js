@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='19';
+const APPV='20';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -183,6 +183,10 @@ function buildDemo(){
  act(D(3),'09:30','Journée à Sintra : palais de Pena','Palácio da Pena, Sintra',38.7876,-9.3906);
  act(D(4),'11:00','Plage à Cascais','Praia da Rainha, Cascais',38.6963,-9.4207);
  act('', '','Océanorium','Oceanário de Lisboa',38.7635,-9.0937);
+ act('','','Musée des azulejos','Museu Nacional do Azulejo',38.7247,-9.1137,0,'Fermé le lundi.');L[L.length-1].closed=[1];
+ act('','','Time Out Market','Time Out Market Lisboa',38.7069,-9.1459);L[L.length-1].dur=1;
+ act('','','MAAT, musée au bord du fleuve','MAAT Lisboa',38.6958,-9.1945,0,'Fermé le mardi.');L[L.length-1].closed=[2];
+ act('','','Parc Eduardo VII','Parque Eduardo VII',38.7287,-9.1527);L[L.length-1].dur=1;
  L.push({id:id(),type:'doc',kind:'vol',title:'Vol Montréal – Lisbonne',date:addDays(st,-1),time:'21:35',ref:'TP4K9Q',addr:'',note:'Bagage en soute inclus.',t:k});
  L.push({id:id(),type:'doc',kind:'hotel',title:'Hôtel Baixa',date:st,time:'15:00',ref:'HB-20391',addr:'Rua Augusta 100, Lisbonne',note:'',t:k,geo:'Rua Augusta 100, Lisbonne',lat:38.7100,lng:-9.1370});
  L.push({id:id(),type:'doc',kind:'vol',title:'Vol Lisbonne – Montréal',date:D(6),time:'13:10',ref:'TP7R2M',addr:'',note:'',t:k});
@@ -256,8 +260,78 @@ function tPlan(t){
  let h=ds.map((d,i)=>{const l=sorted(acts.filter(a=>a.day===d));return `<div class="dayh" id="d-${d}"><span><b>Jour ${i+1}</b> · ${esc(fmtDay(d))}${d===d0?'<span class="today">Aujourd’hui</span>':''}</span><button class="btn sm" data-act="newact" data-day="${d}" style="min-height:36px;padding:0 10px" aria-label="Ajouter une activité au jour ${i+1}">+ Ajouter</button></div>
 <div class="card" style="padding:4px 14px">${l.length?l.map(row).join(''):`<div class="sub" style="padding:12px 0">Rien de prévu pour l’instant.</div>`}</div>`}).join('');
  const ideas=sorted(acts.filter(a=>!a.day||!ds.includes(a.day)));
- h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span></div><div class="card" style="padding:4px 14px">${ideas.length?ideas.map(row).join(''):`<div class="sub" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
+ h=`<button class="card row lostbtn orgbtn" data-act="org"><span class="ico">${I.pin}</span><span class="grow"><span class="t1">Organiser mes jours</span><span class="sub">${ideas.length?ideas.length+' idée'+(ideas.length>1?'s':'')+' à placer : l’appli les répartit par quartier, jour par jour.':'Ajoute tes envies dans « Idées » : l’appli les répartit par quartier, jour par jour.'}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`+h;
+ h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span><button class="btn sm" data-act="newact" data-day="" style="min-height:36px;padding:0 10px">+ Ajouter une idée</button></div><div class="card" style="padding:4px 14px">${ideas.length?ideas.map(row).join(''):`<div class="sub" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
  return h}
+
+/* ---------- Organisateur d'itinéraire : répartit les activités sur les jours ---------- */
+const DURS=[[1,'1 h'],[2,'2 h'],[3,'3 h'],[4,'Demi-journée (4 h)'],[7,'Journée entière']];
+const WD=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+const actDur=a=>+a.dur||2;
+const hasGeo=a=>typeof a.lat==='number'&&typeof a.lng==='number';
+const toMin=v=>{const [h,m]=String(v).split(':');return (+h||0)*60+(+m||0)},fromMin=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const avgP=l=>({lat:l.reduce((s,p)=>s+p.lat,0)/l.length,lng:l.reduce((s,p)=>s+p.lng,0)/l.length});
+const rnd=seed=>()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+// Une activité est « fixe » si elle a déjà un jour et une heure (ou un jour, si on ne réorganise pas tout).
+function orgSets(t,all){const ds=days(t),acts=items(t,'act').filter(a=>!a.done),fixed=a=>ds.includes(a.day)&&(!!a.time||!all);const d0=today();return {ds,pd:ds.filter(d=>d>=d0),acts,fix:acts.filter(fixed),mov:acts.filter(a=>!fixed(a))}}
+function orgCap(t,d,ds){const i=ds.indexOf(d),N=ds.length;return N===1?9:(i===0||i===N-1)?4:8}
+function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all),r=rnd(x.seed*7919+13),asg={};
+ const open=(a,d)=>!(a.closed||[]).includes(D(d).getDay());
+ const cap={},load={};ds.forEach(d=>{cap[d]=orgCap(t,d,all);load[d]=fix.filter(a=>a.day===d).reduce((s,a)=>s+actDur(a),0)});
+ // 1. Centres : les jours qui ont déjà des activités placées gardent leur quartier.
+ const ctr={};ds.forEach(d=>{const g=fix.filter(a=>a.day===d&&hasGeo(a));if(g.length)ctr[d]=avgP(g)});
+ const geo=mov.filter(hasGeo),free=ds.filter(d=>!ctr[d]&&load[d]<cap[d]);
+ // 2. Regroupement par quartier (k-moyennes) pour les jours libres.
+ let cs=[];const k=Math.min(free.length,geo.length);
+ if(k){cs=[{...geo[Math.floor(r()*geo.length)]}];
+  while(cs.length<k){let best=null,bd=-1;geo.forEach(p=>{const dm=Math.min(...[...cs,...Object.values(ctr)].map(c=>hav(p,c)))*(0.85+r()*0.3);if(dm>bd){bd=dm;best=p}});cs.push({lat:best.lat,lng:best.lng})}
+  for(let it=0;it<20;it++){const g=cs.map(()=>[]);geo.forEach(p=>{let bj=-1,bd=Infinity;cs.forEach((c,j)=>{const dd=hav(p,c);if(dd<bd){bd=dd;bj=j}});const fx=Object.values(ctr).some(c=>hav(p,c)<bd);if(!fx)g[bj].push(p)});cs=cs.map((c,j)=>g[j].length?avgP(g[j]):c)}
+  // Les plus gros groupes vont aux jours qui ont le plus de temps libre.
+  const ld=cs.map(c=>geo.filter(p=>cs.every(o=>hav(p,c)<=hav(p,o))).reduce((s,a)=>s+actDur(a),0));
+  const ci=cs.map((c,j)=>j).sort((a,b)=>ld[b]-ld[a]),fd=free.slice().sort((a,b)=>(cap[b]-load[b])-(cap[a]-load[a]));
+  ci.forEach((j,n)=>{if(fd[n])ctr[fd[n]]=cs[j]})}
+ // 3. Attribution en respectant le temps disponible et les jours de fermeture.
+ const dist=(a,d)=>ctr[d]?hav(a,ctr[d]):1e7;
+ const pref=geo.map(a=>{const l=ds.filter(d=>open(a,d)).sort((x,y)=>dist(a,x)-dist(a,y));return {a,l,reg:l.length>1?dist(a,l[1])-dist(a,l[0]):1e9}}).sort((p,q)=>q.reg-p.reg);
+ const put=(a,l)=>{if(!l.length){asg[a.id]='';return}let d=l.find(d=>load[d]+actDur(a)<=cap[d]);if(!d)d=l.slice().sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))[0];asg[a.id]=d;load[d]+=actDur(a)};
+ pref.forEach(p=>put(p.a,p.l));
+ mov.filter(a=>!hasGeo(a)).sort((a,b)=>actDur(b)-actDur(a)).forEach(a=>put(a,ds.filter(d=>open(a,d)).sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))));
+ x.asg=asg}
+// Ordre et heures d'une journée : départ de l'hôtel, puis l'activité la plus proche à chaque fois.
+function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all),i=ds.indexOf(d);
+ const timed=fix.filter(a=>a.day===d&&a.time).map(a=>({a,s:toMin(a.time),e:toMin(a.time)+actDur(a)*60,fixed:1}));
+ const todo=[...fix.filter(a=>a.day===d&&!a.time),...mov.filter(a=>x.asg[a.id]===d)];
+ const h=hotelFor(t,d),spd=(MODES[MODE]||MODES.foot)[2]*1000/60;
+ let pos=h||null;const ord=[],left=todo.filter(hasGeo);
+ if(left.length&&left.length<=7){// petit nombre : on essaie tous les ordres et on garde le plus court
+  let best=null,bc=Infinity;const go=(path,rest,c)=>{if(c>=bc)return;if(!rest.length){bc=c;best=path;return}rest.forEach((p,j)=>{const last=path.length?path[path.length-1]:pos;go([...path,p],rest.filter((_,k)=>k!==j),c+(last?hav(last,p):0))})};go([],left,0);ord.push(...best)}
+ else while(left.length){let bj=0;if(pos){let bd=Infinity;left.forEach((a,j)=>{const dd=hav(pos,a);if(dd<bd){bd=dd;bj=j}})}const a=left.splice(bj,1)[0];ord.push(a);pos=a}
+ ord.push(...todo.filter(a=>!hasGeo(a)));
+ let cur=i===0&&ds.length>1?14*60:9*60+30;if(d===today()){const n=new Date();cur=Math.max(cur,n.getHours()*60+n.getMinutes()+30)}let lunch=false,prev=h||null;const out=[];
+ ord.forEach(a=>{const tr=prev&&hasGeo(a)&&hasGeo(prev)?Math.min(45,Math.round(hav(prev,a)*1.3/spd)):(out.length?15:0);cur+=tr;
+  if(!lunch&&cur>=12*60){cur+=cur>=13*60?30:60;lunch=true}
+  cur=Math.ceil(cur/15)*15;
+  for(let g=0;g<10;g++){const c=timed.find(f=>cur<f.e&&cur+actDur(a)*60>f.s);if(!c)break;cur=Math.ceil(c.e/15)*15}
+  out.push({a,s:cur,e:cur+actDur(a)*60});cur+=actDur(a)*60;if(hasGeo(a))prev=a});
+ return [...out,...timed].sort((p,q)=>p.s-q.s)}
+function openOrg(t){const x={all:false,seed:1};orgRun(t,x);V.sheet={type:'org',x};paintSheet()}
+function orgHtml(t,s,wrap,cancel){const x=s.x,{ds:allD,pd:ds,mov,fix}=orgSets(t,x.all),movIds=new Set(mov.map(a=>a.id));
+ if(!ds.length)return wrap('Organiser mes jours',`<div class="sub">Ce voyage est terminé : il n’y a plus de jours à organiser.</div>${cancel}`);
+ if(!mov.length)return wrap('Organiser mes jours',`<div class="sub">Il n’y a aucune activité à placer. Ajoute tes envies dans « Idées » (sans choisir de jour), puis reviens ici.</div><label class="ck"><input type="checkbox" data-chk="all" ${x.all?'checked':''}>Réorganiser aussi les activités déjà placées sans heure</label>${cancel}`);
+ const days=ds.map(d=>{const i=allD.indexOf(d),l=orgDay(t,d,x),tot=l.reduce((s,p)=>s+actDur(p.a),0),cap=orgCap(t,d,allD);
+  return `<div class="orgday"><div class="row" style="justify-content:space-between"><b>Jour ${i+1} · ${esc(fmtDay(d))}</b><span class="sub${tot>cap?' neg':''}">${tot?tot+' h'+(tot>cap?' · chargé':''):'libre'}</span></div>
+${l.map(p=>`<div class="orgit"><span class="time">${fromMin(p.s)}</span><span class="grow"><span class="t1">${esc(p.a.title)}</span><span class="sub">${p.fixed||!movIds.has(p.a.id)?'Déjà prévu · ':''}${esc(DURS.find(z=>z[0]===actDur(p.a))?.[1]||actDur(p.a)+' h')}${(p.a.closed||[]).length?' · fermé '+p.a.closed.map(n=>WD[n]).join(', '):''}${hasGeo(p.a)?'':' · pas sur la carte'}</span></span>${movIds.has(p.a.id)?`<select data-org="${esc(p.a.id)}" aria-label="Changer le jour de « ${esc(p.a.title)} »">${ds.map((dd,j)=>`<option value="${dd}" ${dd===d?'selected':''}>J${allD.indexOf(dd)+1}</option>`).join('')}<option value="">Idée</option></select>`:''}</div>`).join('')||'<div class="sub">Journée libre</div>'}</div>`}).join('');
+ const un=mov.filter(a=>!x.asg[a.id]);
+ return wrap('Organiser mes jours',`<div class="sub">Proposition : les activités proches sont regroupées le même jour, dans l’ordre le plus court à partir de l’hôtel. Rien n’est enregistré avant « Appliquer ».</div>
+${days}${un.length?`<div class="orgday"><b>Restent en idées</b>${un.map(a=>`<div class="orgit"><span class="grow t1">${esc(a.title)}</span><select data-org="${esc(a.id)}" aria-label="Choisir le jour de « ${esc(a.title)} »"><option value="">Idée</option>${ds.map((dd,j)=>`<option value="${dd}">J${allD.indexOf(dd)+1}</option>`).join('')}</select></div>`).join('')}</div>`:''}
+<label class="ck"><input type="checkbox" data-chk="all" ${x.all?'checked':''}>Réorganiser aussi les activités déjà placées sans heure</label>
+<button class="btn pri" type="submit">Appliquer ce programme</button><button type="button" class="btn" data-act="orgagain">Proposer une autre répartition</button>${cancel}`)}
+function applyOrg(t,x){const {pd:ds,fix,mov}=orgSets(t,x.all),prev=[],upd={};
+ ds.forEach(d=>orgDay(t,d,x).forEach(p=>{if(p.fixed)return;upd[p.a.id]={day:d,time:fromMin(p.s)}}));
+ mov.forEach(a=>{if(!upd[a.id])upd[a.id]={day:'',time:''}});
+ [...fix,...mov].forEach(a=>{const u=upd[a.id];if(!u||(u.day===(a.day||'')&&u.time===(a.time||'')))return;prev.push({...a});Save.item(t.id,{...a,...u})});
+ V.sheet=null;paintSheet();
+ toast(prev.length?'Programme appliqué : '+prev.length+' activité'+(prev.length>1?'s':'')+' placée'+(prev.length>1?'s':'')+'.':'Rien à changer.',prev.length?()=>{prev.forEach(a=>Save.item(t.id,a));toast('Programme annulé.')}:null)}
 
 const DAYC=['#0A74B4','#E5484D','#0E2233','#38A3E0','#B45309','#6D28D9','#0F766E'];
 /* ---------- Itinéraire du jour : hébergement → activités ---------- */
@@ -600,6 +674,8 @@ ${s.isNew?'':`<button type="button" class="btn" data-act="leave">Retirer de mon 
 <div class="two"><label class="f">Jour<select data-k="day"><option value="">Idée (sans date)</option>${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
 <label class="f">Heure<input type="time" data-k="time" value="${esc(x.time)}"></label></div>
 <label class="f">Lieu ou adresse<input type="text" data-k="place" value="${esc(x.place)}" placeholder="Ex. : Castelo de São Jorge" maxlength="120"></label>
+<label class="f">Durée environ<select data-k="dur">${DURS.map(([v,l])=>`<option value="${v}" ${v===actDur(x)?'selected':''}>${l}</option>`).join('')}</select></label>
+<div class="f"><span>Fermé le (pour « Organiser mes jours »)</span><div class="wdays">${[1,2,3,4,5,6,0].map(n=>`<button type="button" class="chip" data-act="cday" data-v="${n}" aria-pressed="${(x.closed||[]).includes(n)}">${WD[n]}</button>`).join('')}</div></div>
 <label class="f">Coût prévu par personne (${esc(t.cur)}, optionnel)<input type="text" inputmode="decimal" data-k="costTxt" value="${esc(x.costTxt)}" placeholder="0,00"></label>
 <label class="f">Notes<textarea data-k="note" maxlength="500" placeholder="Réservation, heures d’ouverture, conseils…">${esc(x.note)}</textarea></label>
 ${err}<button class="btn pri" type="submit">${s.isNew?'Ajouter':'Enregistrer'}</button>
@@ -633,6 +709,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Retirer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation.</div><button type="button" class="btn pri" data-act="leaveok">Retirer</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
+ if(s.type==='org')return orgHtml(t,s,wrap,cancel);
  if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
   return `<div class="ov viewer" data-act="close"><div class="vwin" role="dialog" aria-modal="true" aria-label="Photo ${k+1} sur ${ph.length}"><img src="${photoURL(ph[k])}" alt="${esc(v.title)}"><div class="vnav"><button type="button" class="btn sm" data-act="phprev" ${k<=0?'disabled':''}>Précédente</button><span>${k+1} / ${ph.length}</span><button type="button" class="btn sm" data-act="phnext" ${k>=ph.length-1?'disabled':''}>Suivante</button></div><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>`}
  if(s.type==='vlog'){const x=s.x,ds=days(t),P=photoMap(t),all=[...x.photos.map(id=>({id,src:photoURL(P[id])})),...x.newPhotos.map(p=>({id:p.id,src:photoURL(p)}))];
@@ -680,6 +757,7 @@ function openExp(e){const t=curT();
 
 /* ---------- Enregistrer ---------- */
 function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet()};
+ if(s.type==='org')return applyOrg(t,x);
  if(s.type==='join'){const id=joinId(x.link);if(!id)return bad('Ce lien ne ressemble pas à une invitation Escale. Copie le lien complet reçu de ton ami.');V.sheet=null;paintSheet();joinTrip(id);location.hash='t-'+id;return}
  if(s.type==='vlog'){if(s.busy)return;if(!x.title.trim())return bad('Donne un titre au souvenir.');
   const ids=x.photos.filter(id=>!x.removed.includes(id));
@@ -708,7 +786,7 @@ function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet
  if(s.type==='act'){
   if(!x.title.trim())return bad('Écris le nom de l’activité.');
   let cost=0;if(x.costTxt.trim()){cost=parseAmt(x.costTxt);if(isNaN(cost)||cost<0)return bad('Le coût doit être un montant valide.')}
-  const it={id:x.id,type:'act',title:x.title.trim(),day:x.day||'',time:x.time||'',place:x.place.trim(),note:x.note.trim(),cost,cur:t.cur,done:!!x.done,t:x.t||Date.now()};
+  const it={id:x.id,type:'act',title:x.title.trim(),day:x.day||'',time:x.time||'',place:x.place.trim(),note:x.note.trim(),cost,cur:t.cur,done:!!x.done,t:x.t||Date.now(),dur:+x.dur||2};if((x.closed||[]).length)it.closed=x.closed.slice().sort();
   if(x.geo&&x.geo===geoQuery(t,it)){it.geo=x.geo;it.lat=x.lat;it.lng=x.lng}V.sheet=null;paintSheet();Save.item(t.id,it);if(it.place&&it.geo!==geoQuery(t,it))locate(t,it);toast(s.isNew?'Activité ajoutée.':'Activité modifiée.');return}
  if(s.type==='doc'){
   if(!x.title.trim())return bad('Donne un nom à la réservation.');
@@ -734,7 +812,9 @@ document.addEventListener('input',e=>{if(e.target.id==='conv'){CV.amt=e.target.v
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
  const l=$('#left');if(l)l.textContent=leftTxt()});
 document.addEventListener('change',e=>{if(e.target.dataset.cv){const t=curT();convPair(t);CV[e.target.dataset.cv]=e.target.value;lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render();return}
- const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;if(el.dataset.file==='vlog'){if(el.files&&el.files.length)addPhotos(el.files);el.value='';return}const x=s.x;
+ const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;
+ if(s.type==='org'){if(el.dataset.org!==undefined)s.x.asg[el.dataset.org]=el.value;else if(el.dataset.chk){s.x.all=el.checked;orgRun(curT(),s.x)}const sc=$('#sheet .sheet')?.scrollTop;paintSheet();const sh=$('#sheet .sheet');if(sh&&sc)sh.scrollTop=sc;return}
+ if(el.dataset.file==='vlog'){if(el.files&&el.files.length)addPhotos(el.files);el.value='';return}const x=s.x;
  if(el.dataset.chk){x[el.dataset.chk]=el.checked}
  else if(el.dataset.k){x[el.dataset.k]=el.value;if(s.type==='trip'&&(el.dataset.k==='cur'||el.dataset.k==='home')){s.rateMsg='';paintSheet();sheetRate()}}
  else if(el.dataset.sp)x.split=el.checked?[...new Set([...x.split,el.dataset.sp])]:x.split.filter(i=>i!==el.dataset.sp);
@@ -782,6 +862,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='org')openOrg(t);
+ else if(a==='orgagain'){V.sheet.x.seed++;orgRun(t,V.sheet.x);paintSheet();toast('Nouvelle répartition proposée.')}
+ else if(a==='cday'){const x=V.sheet.x,n=+b.dataset.v;x.closed=(x.closed||[]).includes(n)?x.closed.filter(v=>v!==n):[...(x.closed||[]),n];b.setAttribute('aria-pressed',x.closed.includes(n))}
  else if(a==='joinform'){V.sheet={type:'join',x:{link:''}};paintSheet()}
  else if(a==='pastejoin'){try{V.sheet.x.link=await navigator.clipboard.readText()}catch(err){V.sheet.err='Impossible de lire le presse-papiers : colle le lien à la main (appui long dans la case).'}paintSheet()}
  else if(a==='cquick'){CV.amt=b.dataset.v;render();const i=$('#conv');if(i)i.focus()}
