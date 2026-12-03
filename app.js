@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='25';
+const APPV='26';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -254,14 +254,14 @@ ${ts.length?`<div class="fab" style="bottom:0;padding-bottom:calc(16px + env(saf
 
 function tPlan(t){
  const acts=items(t,'act'),d0=today(),ds=days(t);
- const row=a=>`<div class="it${a.done?' done':''}"><button class="chk" data-act="tdone" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Marquer « ${esc(a.title)} » comme fait">${a.done?I.check:''}</button>
-<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place||a.auto?`<span class="sub">${esc(a.place||'')}${a.auto&&a.day?(a.place?' · ':'')+'placée par l’appli':''}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div>`;
+ const row=a=>`<div class="sw" data-drag="act" data-id="${esc(a.id)}"><div class="swbg" aria-hidden="true">Supprimer</div><div class="it${a.done?' done':''}"><span class="grip" role="img" aria-label="Glisser pour déplacer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><button class="chk" data-act="tdone" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Marquer « ${esc(a.title)} » comme fait">${a.done?I.check:''}</button>
+<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place||a.auto?`<span class="sub">${esc(a.place||'')}${a.auto&&a.day?(a.place?' · ':'')+'placée par l’appli':''}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div></div>`;
  const sorted=l=>l.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
  let h=ds.map((d,i)=>{const l=sorted(acts.filter(a=>a.day===d));return `<div class="dayh" id="d-${d}"><span><b>Jour ${i+1}</b> · ${esc(fmtDay(d))}${d===d0?'<span class="today">Aujourd’hui</span>':''}</span><button class="btn sm" data-act="newact" data-day="${d}" style="min-height:36px;padding:0 10px" aria-label="Ajouter une activité au jour ${i+1}">+ Ajouter</button></div>
-<div class="card" style="padding:4px 14px">${l.length?l.map(row).join(''):`<div class="sub" style="padding:12px 0">Rien de prévu pour l’instant.</div>`}</div>`}).join('');
+<div class="card" style="padding:4px 14px" data-drop="act" data-day="${d}">${l.length?l.map(row).join(''):`<div class="sub empty" style="padding:12px 0">Rien de prévu pour l’instant.</div>`}</div>`}).join('');
  const ideas=sorted(acts.filter(a=>!a.day||!ds.includes(a.day)));
  h=`<button class="card row lostbtn orgbtn" data-act="org"><span class="ico">${I.pin}</span><span class="grow"><span class="t1">Organiser mes jours</span><span class="sub">${ideas.length?ideas.length+' idée'+(ideas.length>1?'s':'')+' à placer : l’appli les répartit par quartier, jour par jour.':'Ajoute tes envies dans « Idées » : l’appli les répartit par quartier, jour par jour.'}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`+h;
- h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span><button class="btn sm" data-act="newact" data-day="" style="min-height:36px;padding:0 10px">+ Ajouter une idée</button></div><div class="card" style="padding:4px 14px">${ideas.length?ideas.map(row).join(''):`<div class="sub" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
+ h+=`<div class="dayh"><span><b>Idées</b> · pas encore placées</span><button class="btn sm" data-act="newact" data-day="" style="min-height:36px;padding:0 10px">+ Ajouter une idée</button></div><div class="card" style="padding:4px 14px" data-drop="act" data-day="">${ideas.length?ideas.map(row).join(''):`<div class="sub empty" style="padding:12px 0">Note ici les envies sans date : tu les placeras plus tard.</div>`}</div>`;
  return h}
 
 /* ---------- Organisateur d'itinéraire : répartit les activités sur les jours ---------- */
@@ -520,7 +520,7 @@ function tPrep(t){
  const todos=items(t,'todo').sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(a.t||0)-(b.t||0)),docs=items(t,'doc').sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
  const left=todos.filter(x=>!x.done).length;
  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>À faire avant de partir</h2><span class="sub">${todos.length?(todos.length-left)+' / '+todos.length:''}</span></div>
-${todos.map(x=>`<div class="it${x.done?' done':''}"><button class="chk" data-act="tdone" data-id="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="Cocher « ${esc(x.text)} »">${x.done?I.check:''}</button><span class="grow t1" style="font-weight:500">${esc(x.text)}</span><button class="btn sm" data-act="deltodo" data-id="${esc(x.id)}" aria-label="Retirer « ${esc(x.text)} »" style="min-height:44px;width:44px;padding:0;border-color:transparent;color:var(--mut)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}
+<div data-drop="todo">${todos.map(x=>`<div class="sw" data-drag="todo" data-id="${esc(x.id)}"><div class="swbg" aria-hidden="true">Supprimer</div><div class="it${x.done?' done':''}"><span class="grip" role="img" aria-label="Glisser pour déplacer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><button class="chk" data-act="tdone" data-id="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="Cocher « ${esc(x.text)} »">${x.done?I.check:''}</button><span class="grow t1" style="font-weight:500">${esc(x.text)}</span><button class="btn sm" data-act="deltodo" data-id="${esc(x.id)}" aria-label="Retirer « ${esc(x.text)} »" style="min-height:44px;width:44px;padding:0;border-color:transparent;color:var(--mut)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>`).join('')}</div>
 <form class="addrow" data-form="todo" style="margin-top:10px"><input type="text" id="todo" placeholder="Ex. : Renouveler le passeport" aria-label="Nouvelle tâche" maxlength="80"><button class="btn dark" type="submit">Ajouter</button></form>
 ${todos.length?'':`<button class="btn full" data-act="basics" style="margin-top:10px">Ajouter la liste de base (passeport, assurance…)</button>`}</div>
 <div class="card"><div class="row" style="justify-content:space-between"><h2>Réservations</h2><button class="btn sm dark" data-act="newdoc">Ajouter</button></div>
@@ -643,6 +643,54 @@ async function importTrip(file){let d;try{d=JSON.parse(await file.text())}catch(
  if(ME[tr.id]&&trip.people.some(p=>p.id===ME[tr.id])){ME[id]=ME[tr.id];saveMe()}
  Save.trip(trip);L.forEach(i=>{const it={...i};if(typeof it.title==='string')it.title=it.title.slice(0,80);if(typeof it.note==='string')it.note=it.note.slice(0,500);Save.item(id,it)});
  location.hash='t-'+id;toast('« '+trip.name+' » importé : '+L.length+' élément'+(L.length>1?'s':'')+'.')}
+
+/* ---------- Glisser pour réordonner (poignée) et balayer vers la gauche pour supprimer ---------- */
+const DRAG={on:false,later:false};
+function dragEnd(){DRAG.on=false;if(DRAG.later){DRAG.later=false;render()}}
+function applyTodoOrder(t,ids){const L=items(t,'todo'),by=Object.fromEntries(L.map(x=>[x.id,x])),base=Math.min(...L.map(x=>x.t||0))||Date.now();
+ ids.forEach((id,i)=>{const x=by[id];if(x&&x.t!==base+i)Save.item(t.id,{...x,t:base+i})})}
+function applyActMove(t,id,day,ids){const L=items(t,'act'),by=Object.fromEntries(L.map(x=>[x.id,x])),m=by[id];if(!m)return;
+ const prev=[],put=(x,u)=>{if(Object.keys(u).every(k=>(x[k]||'')===(u[k]||''))&&!x.auto)return;prev.push({...x});const n={...x,...u};delete n.auto;Save.item(t.id,n)};
+ if(!day){put(m,{day:'',time:''})}
+ else{const list=ids.map(i=>by[i]).filter(Boolean),pos=list.indexOf(m),others=list.filter(x=>x!==m);
+  if(!m.time||m.day!==day&&!m.time){// activité sans heure : heure entre ses voisines si on la pose parmi des activités à heure fixe
+   const before=list.slice(0,pos).filter(x=>x.time).pop(),after=list.slice(pos+1).find(x=>x.time);let tm='';
+   if(after||before){const b=before?toMin(before.time)+actDur(before)*60:Math.max(6*60,toMin(after.time)-actDur(m)*60);tm=fromMin(Math.ceil(b/15)*15)}
+   put(m,{day,time:tm});
+  }else{// on échange les heures : les heures restent dans l'ordre, les activités prennent la place choisie
+   const timed=list.filter(x=>x.time||x===m),slots=timed.map(x=>x===m?m.time:x.time).sort();
+   timed.forEach((x,i)=>{if(x===m)put(m,{day,time:slots[i]});else if(x.time!==slots[i])put(x,{time:slots[i]})})}}
+ if(prev.length)toast(day?'Activité déplacée.':'Activité remise dans les idées.',()=>{prev.forEach(a=>Save.item(t.id,a));toast('Déplacement annulé.')})}
+(function(){let st=null;
+ const rows=c=>[...c.querySelectorAll(':scope > [data-drag]')];
+ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip'),r=e.target.closest('[data-drag]');if(!r||e.button>0)return;
+  if(g){e.preventDefault();const b=r.getBoundingClientRect(),gh=r.cloneNode(true);gh.classList.add('dghost');gh.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px`;document.body.appendChild(gh);
+   r.classList.add('dragging');DRAG.on=true;st={kind:'drag',r,gh,y0:e.clientY,top:b.top,pid:e.pointerId,type:r.dataset.drag};try{g.setPointerCapture(e.pointerId)}catch(_){}if(navigator.vibrate)navigator.vibrate(15);return}
+  if(e.target.closest('input,select,textarea'))return;
+  st={kind:'swipe',r,it:r.querySelector('.it'),x0:e.clientX,y0:e.clientY,pid:e.pointerId,dx:0,live:false}},{passive:false});
+ let scr=null;
+ const autoScroll=y=>{cancelAnimationFrame(scr);const h=innerHeight,v=y<90?-12:y>h-150?12:0;if(!v||!st||st.kind!=='drag')return;const go=()=>{if(!st||st.kind!=='drag')return;scrollBy(0,v);scr=requestAnimationFrame(go)};scr=requestAnimationFrame(go)};
+ document.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.pid)return;
+  if(st.kind==='drag'){e.preventDefault();st.lastY=e.clientY;st.gh.style.transform=`translateY(${e.clientY-st.y0}px)`;autoScroll(e.clientY);
+   st.gh.style.display='none';const el=document.elementFromPoint(e.clientX,e.clientY);st.gh.style.display='';
+   const c=el&&el.closest(`[data-drop="${st.type}"]`);if(!c)return;const ls=rows(c).filter(x=>x!==st.r);
+   const nx=ls.find(x=>{const b=x.getBoundingClientRect();return e.clientY<b.top+b.height/2});
+   if(nx){if(nx.previousElementSibling!==st.r)c.insertBefore(st.r,nx)}else if(c.lastElementChild!==st.r){const em=c.querySelector(':scope > .empty');if(em)em.remove();c.appendChild(st.r)}return}
+  const dx=e.clientX-st.x0,dy=e.clientY-st.y0;
+  if(!st.live){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){st=null;return}if(dx<-12&&Math.abs(dx)>Math.abs(dy)*1.5){st.live=true;st.r.classList.add('swiping');try{st.r.setPointerCapture(e.pointerId)}catch(_){}}else return}
+  st.dx=Math.min(0,dx);st.it.style.transform=`translateX(${st.dx}px)`;st.r.classList.toggle('arm',st.dx<-st.r.offsetWidth*0.35)},{passive:false});
+ const finish=e=>{if(!st||(e&&e.pointerId!==st.pid))return;const s=st;st=null;cancelAnimationFrame(scr);const t=curT();
+  if(s.kind==='drag'){s.gh.remove();s.r.classList.remove('dragging');const c=s.r.parentElement,ids=rows(c).map(x=>x.dataset.id);DRAG.on=false;DRAG.later=false;
+   if(t&&e&&e.type==='pointerup'){if(s.type==='todo')applyTodoOrder(t,ids);else applyActMove(t,s.r.dataset.id,c.dataset.day||'',ids)}render();return}
+  if(!s.live)return;s.r.classList.remove('swiping');
+  if(t&&e&&e.type==='pointerup'&&s.dx<-s.r.offsetWidth*0.35){s.it.style.transform='translateX(-110%)';s.r.classList.add('gone');
+   const it=(St.items[t.id]||[]).find(x=>x.id===s.r.dataset.id);DRAG.swallow=Date.now();
+   setTimeout(()=>{if(!it)return render();Save.del(t.id,it.id);toast(it.type==='todo'?'Tâche retirée.':'Activité supprimée.',()=>Save.item(t.id,JSON.parse(JSON.stringify(it))))},180)}
+  else{s.it.style.transform='';s.r.classList.remove('arm');if(s.live)DRAG.swallow=Date.now()}};
+ document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);
+ // Un balayage ne doit pas ouvrir l'activité.
+ document.addEventListener('click',e=>{if(DRAG.swallow&&Date.now()-DRAG.swallow<400){e.stopPropagation();e.preventDefault()}},true);
+})();
 
 /* ---------- Mode perdu ---------- */
 function lostHotel(t){const hs=items(t,'doc').filter(x=>x.kind==='hotel'&&(x.addr||x.title));if(!hs.length)return null;const d0=today();
@@ -837,7 +885,7 @@ function leftTxt(){const s=V.sheet;if(!s||s.type!=='exp')return '';const x=s.x,c
  const n=x.split.length;if(!(c>0)||!n)return '';let txt=money(Math.floor(c/n),x.cur)+' par personne';if(x.cur!==t.home)txt+=' (≈ '+money(Math.floor(toHome(t,c,x.cur)/n),t.home)+')';return txt}
 
 /* ---------- Rendu ---------- */
-function render(){const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
+function render(){if(DRAG.on){DRAG.later=true;return}const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
  $('#app').innerHTML=r&&t?trip(t):r&&St.loaded&&(St.missing[r]||St.mode==='local')?`<div class="wrap"><div class="card empty stack" style="align-items:center"><div>Ce voyage n’existe plus.</div><a class="btn" href="#">Retour</a></div></div>`:home();
  if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
 function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus()}}
