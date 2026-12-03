@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='23';
+const APPV='24';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -236,13 +236,13 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
  let body='';
  if(!St.loaded)body=`<div class="card empty">Connexion…</div>`;
  else if(!ts.length)body=`<div class="welcome"><h2>Ton premier voyage commence ici.</h2><p class="sub">Le programme jour par jour, la carte, les réservations et les dépenses partagées entre amis, au même endroit.</p>
-<button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button></div>
+<button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>
 <div class="hsec">Découvrir</div>${demo}`;
  else{
   if(now.length)body+=`<div class="hsec">En cours</div>${now.map(cur).join('')}`;
   if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
   if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
-  body+=`<button class="btn full" data-act="joinform">Rejoindre un voyage avec un lien</button><div class="hsec">Découvrir</div>${demo}`}
+  body+=`<button class="btn full" data-act="joinform">Rejoindre un voyage avec un lien</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label><div class="hsec">Découvrir</div>${demo}`}
  return `<div class="band"><div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
 <div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
@@ -591,6 +591,59 @@ ${(()=>{const {stops}=dayStops(t,d0);if(stops.length<2)return '';const rt=getRou
 <div class="stats"><div class="card stat"><div class="big-n">${money(sp,t.home)}</div><div class="sub">dépensés aujourd’hui</div></div><button class="card stat" data-act="gobal" style="text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="big-n ${mine>0?'pos':mine<0?'neg':''}">${mine===null?'—':money(Math.abs(mine),t.home)}</div><div class="sub">${mine===null?'choisis ton prénom':mine>0?'on te doit':mine<0?'tu dois':'tu es quitte'}</div></button></div>`}
  return h}
 
+/* ---------- Livret souvenir (PDF via Imprimer) ---------- */
+const longDay=s=>D(s).toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
+function fmtRange(a,b){const A=D(a),B=D(b),m=d=>d.toLocaleDateString('fr-CA',{month:'long'}),j=d=>d.getDate()===1?'1er':d.getDate();
+ if(a===b)return 'le '+j(A)+' '+m(A)+' '+A.getFullYear();
+ return A.getFullYear()!==B.getFullYear()?`du ${j(A)} ${m(A)} ${A.getFullYear()} au ${j(B)} ${m(B)} ${B.getFullYear()}`:A.getMonth()!==B.getMonth()?`du ${j(A)} ${m(A)} au ${j(B)} ${m(B)} ${B.getFullYear()}`:`du ${j(A)} au ${j(B)} ${m(B)} ${B.getFullYear()}`}
+const bstars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+function bookHtml(t){const ds=days(t),P=photoMap(t),acts=items(t,'act'),V_=items(t,'vlog'),src=id=>P[id]&&P[id].data;
+ const vph=v=>(v.photos||[]).filter(src);
+ const names=t.people.map(p=>p.name).filter(Boolean);
+ const best=V_.filter(v=>vph(v).length).sort((a,b)=>(b.rating||0)-(a.rating||0)||(a.t||0)-(b.t||0));
+ const cover=best[0]?src(vph(best[0])[0]):'';
+ let km=0;ds.forEach(d=>{let prev=hotelFor(t,d);acts.filter(a=>a.day===d&&hasGeo(a)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')).forEach(a=>{if(prev)km+=hav(prev,a)*1.3;prev=a})});
+ const nPh=V_.reduce((s,v)=>s+vph(v).length,0),nAct=acts.filter(a=>ds.includes(a.day)).length;
+ const pola=(id,cap,cls='')=>`<figure class="pola ${cls}"><img src="${src(id)}" alt="">${cap?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>`;
+ const mem=v=>{const ph=vph(v);return `<div class="bmem"><div class="bmemh"><h3>${esc(v.title)}</h3>${v.rating?`<span class="bst">${bstars(v.rating)}</span>`:''}</div>
+<div class="bsub">${[v.place,v.by&&nm(t,v.by)!=='(personne retirée)'?'par '+nm(t,v.by):''].filter(Boolean).map(esc).join(' · ')}</div>
+${v.desc?`<p class="bdesc">${esc(v.desc)}</p>`:''}${ph.length?`<div class="bgrid${ph.length===1?' one':''}">${ph.map(id=>pola(id,'')).join('')}</div>`:''}
+${(v.videos||[]).length?`<div class="bsub">🎬 ${v.videos.length} vidéo${v.videos.length>1?'s':''} : ${v.videos.map(u=>esc(u)).join(' · ')}</div>`:''}</div>`};
+ let h=`<section class="bpage bcover"><div class="bkick">Notre carnet de voyage</div><h1 class="btitle">${esc(t.name)}</h1>
+${cover?`<figure class="pola"><img src="${cover}" alt=""></figure>`:''}<div class="bsubt">${esc(t.dest)}</div><div class="bdates">${esc(fmtRange(t.start,t.end))}</div>
+${names.length?`<div class="bnames">${names.map(esc).join(' · ')}</div>`:''}<div class="bplane">✈︎ ♡ ✈︎</div></section>`;
+ h+=`<section class="bpage"><h2 class="bh">Le voyage en chiffres</h2><div class="bstats">
+${[[ds.length,'jour'+(ds.length>1?'s':'')],[names.length,'voyageur'+(names.length>1?'s':'')],[nAct,'activité'+(nAct>1?'s':'')],[V_.length,'souvenir'+(V_.length>1?'s':'')],[nPh,'photo'+(nPh>1?'s':'')],[km?Math.round(km/1000)+' km':'—','parcourus (environ)']].map(([n,l])=>`<div class="bstat"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+${t.cur!==t.home?`<p class="bnote">Les monnaies du voyage : ${esc(curName(t.cur))} et ${esc(curName(t.home))}.</p>`:''}
+${best.filter(v=>(v.rating||0)>=4).length?`<h2 class="bh">Nos meilleurs moments</h2><div class="bgrid">${best.filter(v=>(v.rating||0)>=4).slice(0,4).map(v=>pola(vph(v)[0],v.title)).join('')}</div>`:''}</section>`;
+ ds.forEach((d,i)=>{const A=acts.filter(a=>a.day===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')),M=V_.filter(v=>v.day===d).sort((a,b)=>(a.t||0)-(b.t||0));if(!A.length&&!M.length)return;
+  h+=`<section class="bpage bday${M.length?'':' flow'}"><div class="bkick">Jour ${i+1}</div><h2 class="bh">${esc(longDay(d))}</h2>
+${A.length?`<div class="btl">${A.map(a=>`<div><span class="btime">${esc(a.time||'')}</span> <b>${esc(a.title)}</b>${a.place?` <span class="bsub">· ${esc(a.place)}</span>`:''}</div>`).join('')}</div>`:''}${M.map(mem).join('')}</section>`});
+ const other=V_.filter(v=>!ds.includes(v.day));if(other.length)h+=`<section class="bpage"><h2 class="bh">Autres souvenirs</h2>${other.map(mem).join('')}</section>`;
+ h+=`<section class="bpage bend"><div class="btitle" style="font-size:46px">Merci pour ce voyage</div><p class="bdesc" style="text-align:center">${names.length?esc(names.join(', ').replace(/, ([^,]*)$/,' et $1'))+', ':''}on recommence quand?</p><div class="bplane">♡</div><div class="bsub" style="text-align:center">Carnet créé avec Escale · ${esc(new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'}))}</div></section>`;
+ return h}
+function openBook(){V.sheet={type:'book'};paintSheet();scrollTo(0,0)}
+async function printBook(t){let r=document.getElementById('printroot');if(!r){r=document.createElement('div');r.id='printroot';document.body.appendChild(r)}
+ r.innerHTML=`<div class="book">${bookHtml(t)}</div>`;const old=document.title;document.title='Carnet de voyage - '+t.name;
+ try{await document.fonts.ready}catch(e){}await Promise.all([...r.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
+ const done=()=>{document.title=old;r.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);
+ try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
+
+/* ---------- Sauvegarde (fichier) et import ---------- */
+const TRIP_KEYS=['name','dest','start','end','people','home','cur','rate','rateAuto','rateDate','budget','created','geo','lat','lng'];
+function exportTrip(t){const data={app:'escale',format:1,exported:new Date().toISOString(),trip:{...t},items:(St.items[t.id]||[]).map(i=>({...i}))};
+ const name=('Escale - '+t.name+' - '+today()).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ')+'.json';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+ toast('Sauvegarde enregistrée : regarde dans tes Téléchargements (« '+name+' »).')}
+async function importTrip(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('Ce fichier n’est pas une sauvegarde Escale.')}
+ const tr=d&&d.trip;if(!d||d.app!=='escale'||!tr||typeof tr.name!=='string'||!tr.start||!tr.end||!Array.isArray(tr.people))return toast('Ce fichier n’est pas une sauvegarde Escale.');
+ const id=secretId(),trip={id};TRIP_KEYS.forEach(k=>{if(tr[k]!==undefined)trip[k]=tr[k]});
+ trip.name=String(trip.name).slice(0,60);trip.dest=String(trip.dest||'').slice(0,80);trip.people=trip.people.slice(0,30);trip.created=Date.now();
+ const ok=['act','exp','pay','todo','doc'],L=(Array.isArray(d.items)?d.items:[]).filter(i=>i&&typeof i.id==='string'&&ok.includes(i.type)&&Object.keys(i).length<=26);
+ if(ME[tr.id]&&trip.people.some(p=>p.id===ME[tr.id])){ME[id]=ME[tr.id];saveMe()}
+ Save.trip(trip);L.forEach(i=>{const it={...i};if(typeof it.title==='string')it.title=it.title.slice(0,80);if(typeof it.note==='string')it.note=it.note.slice(0,500);Save.item(id,it)});
+ location.hash='t-'+id;toast('« '+trip.name+' » importé : '+L.length+' élément'+(L.length>1?'s':'')+'.')}
+
 /* ---------- Mode perdu ---------- */
 function lostHotel(t){const hs=items(t,'doc').filter(x=>x.kind==='hotel'&&(x.addr||x.title));if(!hs.length)return null;const d0=today();
  const before=hs.filter(x=>x.date&&x.date<=d0).sort((a,b)=>b.date.localeCompare(a.date));
@@ -653,7 +706,7 @@ const videoLink=u=>{const id=ytId(u);return `<a class="vvid" href="${esc(u)}" ta
 function tVlog(t){
  const ds=days(t),P=photoMap(t),L=items(t,'vlog').sort((a,b)=>(b.day||'').localeCompare(a.day||'')||(b.t||0)-(a.t||0));
  if(!L.length)return `<div class="welcome"><h2>Le journal de votre voyage</h2><p class="sub">Gardez vos souvenirs au même endroit : des photos, quelques mots, une note sur 5 et des liens vers vos vidéos. Tout le groupe les voit.</p><button class="btn pri full" data-act="newvlog">Ajouter un premier souvenir</button></div>`;
- let h='',last=null;
+ let h=`<button class="card row lostbtn" data-act="book"><span class="ico">${TABI.vlog}</span><span class="grow"><span class="t1">Créer le livret souvenir</span><span class="sub">Un joli PDF avec vos photos, vos notes et vos activités, jour par jour.</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`,last=null;
  L.forEach(v=>{if(v.day!==last){last=v.day;const i=ds.indexOf(v.day);h+=`<div class="hsec">${i>=0?'Jour '+(i+1)+' · ':''}${esc(v.day?fmtDay(v.day):'Sans date')}</div>`}
   const ph=(v.photos||[]).map(id=>P[id]).filter(Boolean);
   h+=`<article class="vcard">${ph.length?`<div class="vgrid n${Math.min(ph.length,4)}">${ph.slice(0,4).map((p,k)=>`<button class="vph" data-act="viewphoto" data-id="${esc(v.id)}" data-v="${k}" aria-label="Voir la photo ${k+1} sur ${ph.length}"><img src="${photoURL(p)}" alt="" loading="lazy">${k===3&&ph.length>4?`<span class="more">+${ph.length-4}</span>`:''}</button>`).join('')}</div>`:''}
@@ -713,7 +766,7 @@ ${s.rateMsg?`<div class="sub">${esc(s.rateMsg)}</div>`:''}<button type="button" 
 <div class="sub">Chaque dépense garde le taux du jour où elle a été ajoutée : les comptes déjà faits ne bougent pas.</div></div>`:''}
 <label class="f">Budget total du groupe (${esc(x.home)}, optionnel)<input type="text" inputmode="decimal" data-k="budTxt" value="${esc(x.budTxt)}" placeholder="Ex. : 4000"></label>
 ${err}<button class="btn pri" type="submit">${s.isNew?'Créer le voyage':'Enregistrer'}</button>
-${s.isNew?'':`<button type="button" class="btn" data-act="leave">Retirer de mon téléphone</button><button type="button" class="btn danger" data-act="deltrip">Supprimer pour tout le monde</button>`}${cancel}`)}
+${s.isNew?'':`<button type="button" class="btn" data-act="export">Sauvegarder le voyage (fichier)</button><button type="button" class="btn" data-act="leave">Retirer de mon téléphone</button><button type="button" class="btn danger" data-act="deltrip">Supprimer pour tout le monde</button>`}${cancel}`)}
  if(s.type==='act'){const x=s.x,ds=days(t);return wrap(s.isNew?'Nouvelle activité':'Modifier l’activité',`
 <label class="f">Quoi?<input type="text" data-k="title" value="${esc(x.title)}" placeholder="Ex. : Visite du château" maxlength="80"></label>
 <div class="two"><label class="f">Jour<select data-k="day"><option value="__auto" ${x.day==='__auto'?'selected':''}>Sans date (auto)</option><option value="" ${x.day===''?'selected':''}>Garder en idée</option>${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
@@ -754,6 +807,9 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Retirer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation.</div><button type="button" class="btn pri" data-act="leaveok">Retirer</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
+ if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
+<div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
+<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button><div class="book">${bookHtml(t)}</div><button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
  if(s.type==='org')return orgHtml(t,s,wrap,cancel);
  if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
   return `<div class="ov viewer" data-act="close"><div class="vwin" role="dialog" aria-modal="true" aria-label="Photo ${k+1} sur ${ph.length}"><img src="${photoURL(ph[k])}" alt="${esc(v.title)}"><div class="vnav"><button type="button" class="btn sm" data-act="phprev" ${k<=0?'disabled':''}>Précédente</button><span>${k+1} / ${ph.length}</span><button type="button" class="btn sm" data-act="phnext" ${k>=ph.length-1?'disabled':''}>Suivante</button></div><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>`}
@@ -858,7 +914,8 @@ document.addEventListener('input',e=>{if(e.target.id==='conv'){CV.amt=e.target.v
  else if(el.dataset.pp)x.people[+el.dataset.pp].name=el.value;
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
  const l=$('#left');if(l)l.textContent=leftTxt()});
-document.addEventListener('change',e=>{if(e.target.dataset.cv){const t=curT();convPair(t);CV[e.target.dataset.cv]=e.target.value;lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render();return}
+document.addEventListener('change',e=>{if(e.target.dataset.file==='import'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importTrip(f);return}
+ if(e.target.dataset.cv){const t=curT();convPair(t);CV[e.target.dataset.cv]=e.target.value;lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render();return}
  const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;
  if(s.type==='org'){if(el.dataset.org!==undefined)s.x.asg[el.dataset.org]=el.value;else if(el.dataset.chk){s.x.all=el.checked;orgRun(curT(),s.x)}const sc=$('#sheet .sheet')?.scrollTop;paintSheet();const sh=$('#sheet .sheet');if(sh&&sc)sh.scrollTop=sc;return}
  if(el.dataset.file==='vlog'){if(el.files&&el.files.length)addPhotos(el.files);el.value='';return}const x=s.x;
@@ -909,6 +966,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='book')openBook();
+ else if(a==='bookprint')printBook(t);
+ else if(a==='export')exportTrip(t);
  else if(a==='org')openOrg(t);
  else if(a==='orgagain'){V.sheet.x.seed++;orgRun(t,V.sheet.x);paintSheet();toast('Nouvelle répartition proposée.')}
  else if(a==='cday'){const x=V.sheet.x,n=+b.dataset.v;x.closed=(x.closed||[]).includes(n)?x.closed.filter(v=>v!==n):[...(x.closed||[]),n];b.setAttribute('aria-pressed',x.closed.includes(n))}
