@@ -96,9 +96,9 @@ async function pump(){if(gbusy)return;gbusy=true;
   await sleep(1100)}
  gbusy=false}
 const geoQuery=(t,it)=>it.type==='doc'?(it.addr||''):(it.place?it.place+', '+t.dest:'');
-async function locate(t,it){const q=geoQuery(t,it);if(!q)return;const g=await geocode(q);
- const cur=(St.items[t.id]||[]).find(i=>i.id===it.id);if(!cur)return;
- Save.item(t.id,{...cur,geo:q,lat:g?g.lat:null,lng:g?g.lng:null})}
+async function locate(t,it){const q=geoQuery(t,it);if(!q)return it;const g=await geocode(q);
+ const cur=(St.items[t.id]||[]).find(i=>i.id===it.id)||it;
+ const n={...cur,geo:q,lat:g?g.lat:null,lng:g?g.lng:null};Save.item(t.id,n);return n}
 async function locateTrip(t){if(t.geo===t.dest)return;const g=await geocode(t.dest);const cur=tripMap[t.id];if(!cur)return;Save.trip({...cur,geo:t.dest,lat:g?g.lat:null,lng:g?g.lng:null})}
 
 /* ---------- Calculs d'argent (comme Moitié, avec devises) ---------- */
@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='21';
+const APPV='22';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -255,7 +255,7 @@ ${ts.length?`<div class="fab" style="bottom:0;padding-bottom:calc(16px + env(saf
 function tPlan(t){
  const acts=items(t,'act'),d0=today(),ds=days(t);
  const row=a=>`<div class="it${a.done?' done':''}"><button class="chk" data-act="tdone" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Marquer « ${esc(a.title)} » comme fait">${a.done?I.check:''}</button>
-<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place?`<span class="sub">${esc(a.place)}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div>`;
+<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place||a.auto?`<span class="sub">${esc(a.place||'')}${a.auto&&a.day?(a.place?' · ':'')+'placée par l’appli':''}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div>`;
  const sorted=l=>l.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
  let h=ds.map((d,i)=>{const l=sorted(acts.filter(a=>a.day===d));return `<div class="dayh" id="d-${d}"><span><b>Jour ${i+1}</b> · ${esc(fmtDay(d))}${d===d0?'<span class="today">Aujourd’hui</span>':''}</span><button class="btn sm" data-act="newact" data-day="${d}" style="min-height:36px;padding:0 10px" aria-label="Ajouter une activité au jour ${i+1}">+ Ajouter</button></div>
 <div class="card" style="padding:4px 14px">${l.length?l.map(row).join(''):`<div class="sub" style="padding:12px 0">Rien de prévu pour l’instant.</div>`}</div>`}).join('');
@@ -273,9 +273,14 @@ const toMin=v=>{const [h,m]=String(v).split(':');return (+h||0)*60+(+m||0)},from
 const avgP=l=>({lat:l.reduce((s,p)=>s+p.lat,0)/l.length,lng:l.reduce((s,p)=>s+p.lng,0)/l.length});
 const rnd=seed=>()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
 // Une activité est « fixe » si elle a déjà un jour et une heure (ou un jour, si on ne réorganise pas tout).
-function orgSets(t,all){const ds=days(t),acts=items(t,'act').filter(a=>!a.done),fixed=a=>ds.includes(a.day)&&(!!a.time||!all);const d0=today();return {ds,pd:ds.filter(d=>d>=d0),acts,fix:acts.filter(fixed),mov:acts.filter(a=>!fixed(a))}}
+let ORG_OVR=null; // activité en cours d'enregistrement (avant que la base l'ait renvoyée)
+function orgSets(t,all,mode){const ds=days(t),d0=today();let acts=items(t,'act');
+ if(ORG_OVR){acts=acts.filter(a=>a.id!==ORG_OVR.id);acts.push(ORG_OVR)}acts=acts.filter(a=>!a.done);
+ const autoMov=a=>a.auto&&!(ds.includes(a.day)&&a.day<d0);
+ if(mode==='auto'){const mov=acts.filter(autoMov);return {ds,pd:ds.filter(d=>d>=d0),acts,mov,fix:acts.filter(a=>!autoMov(a)&&ds.includes(a.day))}}
+ const fixed=a=>ds.includes(a.day)&&(!!a.time||!all)&&!autoMov(a);return {ds,pd:ds.filter(d=>d>=d0),acts,fix:acts.filter(fixed),mov:acts.filter(a=>!fixed(a))}}
 function orgCap(t,d,ds){const i=ds.indexOf(d),N=ds.length;return N===1?9:(i===0||i===N-1)?4:8}
-function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all),r=rnd(x.seed*7919+13),asg={};
+function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all,x.mode),r=rnd(x.seed*7919+13),asg={};
  const open=(a,d)=>!(a.closed||[]).includes(D(d).getDay());
  const cap={},load={};ds.forEach(d=>{cap[d]=orgCap(t,d,all);load[d]=fix.filter(a=>a.day===d).reduce((s,a)=>s+actDur(a),0)});
  // 1. Centres : les jours qui ont déjà des activités placées gardent leur quartier.
@@ -299,7 +304,7 @@ function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all),r=rnd(x.seed*
  mov.filter(a=>!hasGeo(a)).sort((a,b)=>actDur(b)-actDur(a)).forEach(a=>put(a,ds.filter(d=>open(a,d)).sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))));
  x.asg=asg}
 // Ordre et heures d'une journée : départ de l'hôtel, puis l'activité la plus proche à chaque fois.
-function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all),i=ds.indexOf(d);
+function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all,x.mode),i=ds.indexOf(d);
  const timed=fix.filter(a=>a.day===d&&a.time).map(a=>({a,s:toMin(a.time),e:toMin(a.time)+actDur(a)*60,fixed:1}));
  const todo=[...fix.filter(a=>a.day===d&&!a.time),...mov.filter(a=>x.asg[a.id]===d)];
  const h=hotelFor(t,d);
@@ -315,6 +320,15 @@ function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all),i=ds.indexOf(d);
   for(let g=0;g<10;g++){const c=timed.find(f=>cur<f.e&&cur+actDur(a)*60>f.s);if(!c)break;cur=Math.ceil(c.e/15)*15}
   out.push({a,s:cur,e:cur+actDur(a)*60,tr,trd:e?e.d:0,how:e?e.how:'',from:prev===h&&h?'hôtel':''});cur+=actDur(a)*60;if(hasGeo(a))prev=a});
  return [...out,...timed].sort((p,q)=>p.s-q.s)}
+function autoPlace(t,it){ORG_OVR=it;const x={all:false,seed:1,mode:'auto'};
+ try{orgRun(t,x);const {pd,mov}=orgSets(t,false,'auto'),upd={};
+  pd.forEach(d=>orgDay(t,d,x).forEach(p=>{if(mov.some(a=>a.id===p.a.id))upd[p.a.id]={day:d,time:fromMin(p.s)}}));
+  const prev=[];let mine=null,moved=0;
+  mov.forEach(a=>{const u=upd[a.id]||{day:'',time:''};if(a.id===it.id)mine=u;if(u.day===(a.day||'')&&u.time===(a.time||''))return;if(a.id!==it.id){prev.push({...a});if(a.day)moved++}Save.item(t.id,{...a,...u,auto:true})});
+  const ds=days(t),msg=mine&&mine.day?'« '+it.title+' » placée : Jour '+(ds.indexOf(mine.day)+1)+' à '+mine.time.replace(':',' h ')+(moved?' · '+moved+' autre'+(moved>1?'s':'')+' ajustée'+(moved>1?'s':''):''):'Aucun jour libre : « '+it.title+' » reste en idée.';
+  const undo=()=>{prev.forEach(a=>Save.item(t.id,a));Save.item(t.id,{...it,day:'',time:'',auto:false});toast('Placement annulé : gardée en idée.')};
+  toast(msg,mine&&mine.day?undo:null)}
+ finally{ORG_OVR=null}}
 function openOrg(t){const x={all:false,seed:1};orgRun(t,x);V.sheet={type:'org',x};paintSheet()}
 function orgHtml(t,s,wrap,cancel){const x=s.x,{ds:allD,pd:ds,mov,fix}=orgSets(t,x.all),movIds=new Set(mov.map(a=>a.id));
  if(!ds.length)return wrap('Organiser mes jours',`<div class="sub">Ce voyage est terminé : il n’y a plus de jours à organiser.</div>${cancel}`);
@@ -330,7 +344,8 @@ ${days}${un.length?`<div class="orgday"><b>Restent en idées</b>${un.map(a=>`<di
 function applyOrg(t,x){const {pd:ds,fix,mov}=orgSets(t,x.all),prev=[],upd={};
  ds.forEach(d=>orgDay(t,d,x).forEach(p=>{if(p.fixed)return;upd[p.a.id]={day:d,time:fromMin(p.s)}}));
  mov.forEach(a=>{if(!upd[a.id])upd[a.id]={day:'',time:''}});
- [...fix,...mov].forEach(a=>{const u=upd[a.id];if(!u||(u.day===(a.day||'')&&u.time===(a.time||'')))return;prev.push({...a});Save.item(t.id,{...a,...u})});
+ const movIds=new Set(mov.map(a=>a.id));
+ [...fix,...mov].forEach(a=>{const u=upd[a.id];if(!u)return;const auto=movIds.has(a.id)?!!u.day:a.auto;if(u.day===(a.day||'')&&u.time===(a.time||'')&&!!auto===!!a.auto)return;prev.push({...a});const n={...a,...u};if(auto)n.auto=true;else delete n.auto;Save.item(t.id,n)});
  V.sheet=null;paintSheet();
  toast(prev.length?'Programme appliqué : '+prev.length+' activité'+(prev.length>1?'s':'')+' placée'+(prev.length>1?'s':'')+'.':'Rien à changer.',prev.length?()=>{prev.forEach(a=>Save.item(t.id,a));toast('Programme annulé.')}:null)}
 
@@ -684,11 +699,11 @@ ${err}<button class="btn pri" type="submit">${s.isNew?'Créer le voyage':'Enregi
 ${s.isNew?'':`<button type="button" class="btn" data-act="leave">Retirer de mon téléphone</button><button type="button" class="btn danger" data-act="deltrip">Supprimer pour tout le monde</button>`}${cancel}`)}
  if(s.type==='act'){const x=s.x,ds=days(t);return wrap(s.isNew?'Nouvelle activité':'Modifier l’activité',`
 <label class="f">Quoi?<input type="text" data-k="title" value="${esc(x.title)}" placeholder="Ex. : Visite du château" maxlength="80"></label>
-<div class="two"><label class="f">Jour<select data-k="day"><option value="">Idée (sans date)</option>${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
-<label class="f">Heure<input type="time" data-k="time" value="${esc(x.time)}"></label></div>
+<div class="two"><label class="f">Jour<select data-k="day"><option value="__auto" ${x.day==='__auto'?'selected':''}>Sans date (auto)</option><option value="" ${x.day===''?'selected':''}>Garder en idée</option>${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
+<label class="f">Heure<input type="time" data-k="time" value="${esc(x.time)}"></label></div>${x.auto&&x._day?`<div class="sub">Placée par l’appli : Jour ${days(t).indexOf(x._day)+1} à ${esc(x._time||'—')}. Elle peut encore bouger pour optimiser tes journées. Choisis un jour précis pour la fixer.</div>`:'<div class="sub">« Sans date » : l’appli choisit le jour et l’heure (quartier, temps libre, fermetures).</div>'}
 <label class="f">Lieu ou adresse<input type="text" data-k="place" value="${esc(x.place)}" placeholder="Ex. : Castelo de São Jorge" maxlength="120"></label>
 <label class="f">Durée environ<select data-k="dur">${DURS.map(([v,l])=>`<option value="${v}" ${v===actDur(x)?'selected':''}>${l}</option>`).join('')}</select></label>
-<div class="f"><span>Fermé le (pour « Organiser mes jours »)</span><div class="wdays">${[1,2,3,4,5,6,0].map(n=>`<button type="button" class="chip" data-act="cday" data-v="${n}" aria-pressed="${(x.closed||[]).includes(n)}">${WD[n]}</button>`).join('')}</div></div>
+<div class="f"><span>Fermé le</span><div class="wdays">${[1,2,3,4,5,6,0].map(n=>`<button type="button" class="chip" data-act="cday" data-v="${n}" aria-pressed="${(x.closed||[]).includes(n)}">${WD[n]}</button>`).join('')}</div></div>
 <label class="f">Coût prévu par personne (${esc(t.cur)}, optionnel)<input type="text" inputmode="decimal" data-k="costTxt" value="${esc(x.costTxt)}" placeholder="0,00"></label>
 <label class="f">Notes<textarea data-k="note" maxlength="500" placeholder="Réservation, heures d’ouverture, conseils…">${esc(x.note)}</textarea></label>
 ${err}<button class="btn pri" type="submit">${s.isNew?'Ajouter':'Enregistrer'}</button>
@@ -761,7 +776,7 @@ const fmtIn=c=>(c/100).toFixed(2).replace('.',',');
 function openTrip(t){const d=today();
  V.sheet={type:'trip',isNew:!t,x:t?{...t,people:t.people.map(p=>({...p})),rateTxt:String(t.rate||'').replace('.',','),budTxt:t.budget?fmtIn(t.budget):''}
   :{id:secretId(),name:'',dest:'',start:addDays(d,30),end:addDays(d,37),people:[{id:uid(),name:''},{id:uid(),name:''}],home:'CAD',cur:'CAD',rateTxt:'',budTxt:'',rateAuto:true,created:Date.now()}};paintSheet()}
-function openAct(a,day){const t=curT();V.sheet={type:'act',isNew:!a,x:a?{...a,costTxt:a.cost?fmtIn(a.cost):''}:{id:uid(),type:'act',title:'',day:day??(today()>=t.start&&today()<=t.end?today():t.start),time:'',place:'',note:'',costTxt:'',done:false,t:Date.now()}};paintSheet()}
+function openAct(a,day){const t=curT();V.sheet={type:'act',isNew:!a,x:a?{...a,costTxt:a.cost?fmtIn(a.cost):'',...(a.auto?{day:'__auto',_day:a.day,_time:a.time,time:''}:{})}:{id:uid(),type:'act',title:'',day:day||'__auto',time:'',place:'',note:'',costTxt:'',done:false,t:Date.now()}};paintSheet()}
 function openDoc(x){V.sheet={type:'doc',isNew:!x,x:x?{...x}:{id:uid(),type:'doc',kind:'vol',title:'',date:'',time:'',ref:'',addr:'',note:'',t:Date.now()}};paintSheet()}
 function openExp(e){const t=curT();
  if(e&&e.type==='pay'){V.sheet={type:'pay',x:e};return paintSheet()}
@@ -799,8 +814,10 @@ function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet
  if(s.type==='act'){
   if(!x.title.trim())return bad('Écris le nom de l’activité.');
   let cost=0;if(x.costTxt.trim()){cost=parseAmt(x.costTxt);if(isNaN(cost)||cost<0)return bad('Le coût doit être un montant valide.')}
-  const it={id:x.id,type:'act',title:x.title.trim(),day:x.day||'',time:x.time||'',place:x.place.trim(),note:x.note.trim(),cost,cur:t.cur,done:!!x.done,t:x.t||Date.now(),dur:+x.dur||2};if((x.closed||[]).length)it.closed=x.closed.slice().sort();
-  if(x.geo&&x.geo===geoQuery(t,it)){it.geo=x.geo;it.lat=x.lat;it.lng=x.lng}V.sheet=null;paintSheet();Save.item(t.id,it);if(it.place&&it.geo!==geoQuery(t,it))locate(t,it);toast(s.isNew?'Activité ajoutée.':'Activité modifiée.');return}
+  const isAuto=x.day==='__auto',it={id:x.id,type:'act',title:x.title.trim(),day:isAuto?(x._day||''):(x.day||''),time:isAuto?(x._time||''):(x.time||''),place:x.place.trim(),note:x.note.trim(),cost,cur:t.cur,done:!!x.done,t:x.t||Date.now(),dur:+x.dur||2};if((x.closed||[]).length)it.closed=x.closed.slice().sort();if(isAuto)it.auto=true;
+  if(x.geo&&x.geo===geoQuery(t,it)){it.geo=x.geo;it.lat=x.lat;it.lng=x.lng}V.sheet=null;paintSheet();Save.item(t.id,it);const needGeo=it.place&&it.geo!==geoQuery(t,it);
+  if(isAuto){toast('Placement de « '+it.title+' »…');(needGeo?locate(t,it):Promise.resolve(it)).then(n=>setTimeout(()=>autoPlace(curT()||t,n||it),250))}
+  else{if(needGeo)locate(t,it);toast(s.isNew?'Activité ajoutée.':'Activité modifiée.')}return}
  if(s.type==='doc'){
   if(!x.title.trim())return bad('Donne un nom à la réservation.');
   const it={id:x.id,type:'doc',kind:x.kind,title:x.title.trim(),date:x.date||'',time:x.time||'',ref:x.ref.trim(),addr:x.addr.trim(),note:x.note.trim(),t:x.t||Date.now()};
