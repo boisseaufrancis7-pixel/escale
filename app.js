@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='22';
+const APPV='23';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -282,26 +282,39 @@ function orgSets(t,all,mode){const ds=days(t),d0=today();let acts=items(t,'act')
 function orgCap(t,d,ds){const i=ds.indexOf(d),N=ds.length;return N===1?9:(i===0||i===N-1)?4:8}
 function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all,x.mode),r=rnd(x.seed*7919+13),asg={};
  const open=(a,d)=>!(a.closed||[]).includes(D(d).getDay());
- const cap={},load={};ds.forEach(d=>{cap[d]=orgCap(t,d,all);load[d]=fix.filter(a=>a.day===d).reduce((s,a)=>s+actDur(a),0)});
- // 1. Centres : les jours qui ont déjà des activités placées gardent leur quartier.
- const ctr={};ds.forEach(d=>{const g=fix.filter(a=>a.day===d&&hasGeo(a));if(g.length)ctr[d]=avgP(g)});
- const geo=mov.filter(hasGeo),free=ds.filter(d=>!ctr[d]&&load[d]<cap[d]);
- // 2. Regroupement par quartier (k-moyennes) pour les jours libres.
- let cs=[];const k=Math.min(free.length,geo.length);
- if(k){cs=[{...geo[Math.floor(r()*geo.length)]}];
-  while(cs.length<k){let best=null,bd=-1;geo.forEach(p=>{const dm=Math.min(...[...cs,...Object.values(ctr)].map(c=>hav(p,c)))*(0.85+r()*0.3);if(dm>bd){bd=dm;best=p}});cs.push({lat:best.lat,lng:best.lng})}
-  for(let it=0;it<20;it++){const g=cs.map(()=>[]);geo.forEach(p=>{let bj=-1,bd=Infinity;cs.forEach((c,j)=>{const dd=hav(p,c);if(dd<bd){bd=dd;bj=j}});const fx=Object.values(ctr).some(c=>hav(p,c)<bd);if(!fx)g[bj].push(p)});cs=cs.map((c,j)=>g[j].length?avgP(g[j]):c)}
-  // Les plus gros groupes vont aux jours qui ont le plus de temps libre.
-  const ld=cs.map(c=>geo.filter(p=>cs.every(o=>hav(p,c)<=hav(p,o))).reduce((s,a)=>s+actDur(a),0));
-  const ci=cs.map((c,j)=>j).sort((a,b)=>ld[b]-ld[a]),fd=free.slice().sort((a,b)=>(cap[b]-load[b])-(cap[a]-load[a]));
-  ci.forEach((j,n)=>{if(fd[n])ctr[fd[n]]=cs[j]})}
- // 3. Attribution en respectant le temps disponible et les jours de fermeture.
- const dist=(a,d)=>ctr[d]?hav(a,ctr[d]):1e7;
- const pref=geo.map(a=>{const l=ds.filter(d=>open(a,d)).sort((x,y)=>dist(a,x)-dist(a,y));return {a,l,reg:l.length>1?dist(a,l[1])-dist(a,l[0]):1e9}}).sort((p,q)=>q.reg-p.reg);
- const trH=(a,d)=>{const c=ctr[d]||hotelFor(t,d);return hasGeo(a)&&c?Math.min(2,estTravel(c,a,MODE,true).s/3600):0.25};
- const put=(a,l)=>{if(!l.length){asg[a.id]='';return}let d=l.find(d=>load[d]+actDur(a)+trH(a,d)<=cap[d]);if(!d)d=l.slice().sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))[0];asg[a.id]=d;load[d]+=actDur(a)+trH(a,d)};
- pref.forEach(p=>put(p.a,p.l));
- mov.filter(a=>!hasGeo(a)).sort((a,b)=>actDur(b)-actDur(a)).forEach(a=>put(a,ds.filter(d=>open(a,d)).sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))));
+ const cap={},load={};ds.forEach(d=>{cap[d]=orgCap(t,d,all);load[d]=fix.filter(a=>a.day===d).reduce((s,a)=>s+actDur(a)+0.25,0)});
+ // Jours qui ont déjà des activités prévues : leur quartier sert de point d'attache.
+ const ctr={},cnt={};ds.forEach(d=>{const g=fix.filter(a=>a.day===d&&hasGeo(a));if(g.length){ctr[d]=avgP(g);cnt[d]=g.length}});
+ const R=x.seed>1?2000*(0.6+r()*0.9):2000; // distance pour « même quartier » (varie quand on demande une autre répartition)
+ const hrs=m=>m.reduce((s,a)=>s+actDur(a)+0.25,0),maxCap=Math.max(8,...ds.map(d=>cap[d]));
+ // 1. Regrouper les activités proches (≈ 2 km) tant que la journée n'est pas trop chargée.
+ let cl=mov.filter(hasGeo).map(a=>({m:[a]}));
+ const far=(A,B)=>Math.max(...A.m.flatMap(a=>B.m.map(b=>hav(a,b))));
+ const cen=A=>avgP(A.m);
+ const step=(ok,dist)=>{let bi=-1,bj=-1,bd=Infinity;for(let i=0;i<cl.length;i++)for(let j=i+1;j<cl.length;j++){const d=dist(cl[i],cl[j])*(x.seed>1?0.9+r()*0.2:1);if(d<bd&&ok(cl[i],cl[j],d)){bd=d;bi=i;bj=j}}
+  if(bi<0)return false;cl[bi]={m:[...cl[bi].m,...cl[bj].m]};cl.splice(bj,1);return true};
+ while(step((A,B,d)=>d<=R&&hrs(A.m)+hrs(B.m)<=maxCap,far));
+ // 2. Plus de groupes que de jours : on fusionne les groupes les plus proches.
+ while(cl.length>ds.length&&step(()=>true,(A,B)=>hav(cen(A),cen(B))));
+ // 3. Chaque groupe (les plus gros d'abord) va au jour qui lui convient le mieux.
+ const used={};
+ cl.map(A=>({A,h:hrs(A.m),c:cen(A)})).sort((p,q)=>q.h-p.h).forEach(({A,h,c})=>{
+  let l=ds.filter(d=>A.m.every(a=>open(a,d)));if(!l.length)l=ds.filter(d=>A.m.some(a=>open(a,d)));if(!l.length)return;
+  const fits=d=>load[d]+h<=cap[d];
+  const near=l.filter(d=>ctr[d]&&hav(c,ctr[d])<=R*1.5&&fits(d)).sort((p,q)=>hav(c,ctr[p])-hav(c,ctr[q]));
+  const d=near[0]||l.slice().sort((p,q)=>(fits(q)-fits(p))||((used[p]?1:0)-(used[q]?1:0))||((cap[q]-load[q])-(cap[p]-load[p]))||(x.seed>1?r()-0.5:0))[0];
+  A.m.forEach(a=>{asg[a.id]=d});load[d]+=h;used[d]=1;
+  const n=cnt[d]||0;ctr[d]=ctr[d]?{lat:(ctr[d].lat*n+c.lat*A.m.length)/(n+A.m.length),lng:(ctr[d].lng*n+c.lng*A.m.length)/(n+A.m.length)}:c;cnt[d]=n+A.m.length});
+ // 4. Corrections : jour de fermeture ou journée trop chargée → seule l'activité concernée change de jour.
+ const move=a=>{const from=asg[a.id];if(from){load[from]-=actDur(a)+0.25}
+  const l=ds.filter(d=>d!==from&&open(a,d));if(!l.length){if(from&&open(a,from)){load[from]+=actDur(a)+0.25;return}asg[a.id]='';return}
+  const fit=l.filter(d=>load[d]+actDur(a)+0.25<=cap[d]).sort((p,q)=>(ctr[p]?hav(a,ctr[p]):5e6)-(ctr[q]?hav(a,ctr[q]):5e6));
+  const d=fit[0]||(from&&open(a,from)?from:l.slice().sort((p,q)=>(load[p]-cap[p])-(load[q]-cap[q]))[0]);asg[a.id]=d;load[d]+=actDur(a)+0.25};
+ mov.filter(a=>asg[a.id]&&!open(a,asg[a.id])).forEach(move);
+ ds.forEach(d=>{let g=0;while(load[d]>cap[d]&&g++<20){const m=mov.filter(a=>asg[a.id]===d);if(m.length<2)break;const c=ctr[d]||avgP(m.filter(hasGeo).length?m.filter(hasGeo):[{lat:0,lng:0}]);
+  const a=m.slice().sort((p,q)=>(hasGeo(q)?hav(q,c):0)-(hasGeo(p)?hav(p,c):0))[0],before=asg[a.id];move(a);if(asg[a.id]===before)break}});
+ // 5. Activités sans position : là où il reste le plus de temps.
+ mov.filter(a=>!hasGeo(a)).sort((a,b)=>actDur(b)-actDur(a)).forEach(a=>{const l=ds.filter(d=>open(a,d)).sort((p,q)=>(load[p]-cap[p])-(load[q]-cap[q]));if(!l.length){asg[a.id]='';return}asg[a.id]=l[0];load[l[0]]+=actDur(a)+0.25});
  x.asg=asg}
 // Ordre et heures d'une journée : départ de l'hôtel, puis l'activité la plus proche à chaque fois.
 function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all,x.mode),i=ds.indexOf(d);
@@ -314,11 +327,15 @@ function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all,x.mode),i=ds.indexOf(d
  else while(left.length){let bj=0;if(pos){let bd=Infinity;left.forEach((a,j)=>{const dd=hav(pos,a);if(dd<bd){bd=dd;bj=j}})}const a=left.splice(bj,1)[0];ord.push(a);pos=a}
  ord.push(...todo.filter(a=>!hasGeo(a)));
  let cur=i===0&&ds.length>1?14*60:9*60+30;if(d===today()){const n=new Date();cur=Math.max(cur,n.getHours()*60+n.getMinutes()+30)}let lunch=false,prev=h||null;const out=[];
- ord.forEach(a=>{const e=prev&&hasGeo(a)&&hasGeo(prev)?estTravel(prev,a,MODE,true):null,tr=e?Math.round(e.s/60):(out.length?15:0);cur+=tr;
-  if(!lunch&&cur>=12*60){cur+=cur>=13*60?30:60;lunch=true}
-  cur=Math.ceil(cur/15)*15;
-  for(let g=0;g<10;g++){const c=timed.find(f=>cur<f.e&&cur+actDur(a)*60>f.s);if(!c)break;cur=Math.ceil(c.e/15)*15}
-  out.push({a,s:cur,e:cur+actDur(a)*60,tr,trd:e?e.d:0,how:e?e.how:'',from:prev===h&&h?'hôtel':''});cur+=actDur(a)*60;if(hasGeo(a))prev=a});
+ // Trajet depuis le dernier endroit où l'on se trouve (activité placée ou activité déjà prévue à heure fixe).
+ const leg=(from,a)=>{const e=from&&hasGeo(a)&&hasGeo(from)?estTravel(from,a,MODE,true):null;return {e,tr:e?Math.min(180,Math.round(e.s/60)):(out.length?15:0)}};
+ const lastFixed=at=>timed.filter(f=>f.e<=at&&hasGeo(f.a)).sort((p,q)=>q.e-p.e)[0];
+ ord.forEach(a=>{let from=prev;const lf=lastFixed(cur);if(lf&&(!out.length||lf.e>=out[out.length-1].e))from=lf.a;
+  let {e,tr}=leg(from,a);let start=cur+tr;
+  if(!lunch&&start>=12*60){start+=start>=13*60?30:60;lunch=true}
+  start=Math.ceil(start/15)*15;
+  for(let g=0;g<10;g++){const c=timed.find(f=>start<f.e&&start+actDur(a)*60>f.s);if(!c)break;from=hasGeo(c.a)?c.a:from;({e,tr}=leg(from,a));start=Math.ceil((c.e+tr)/15)*15}
+  out.push({a,s:start,e:start+actDur(a)*60,tr,trd:e?e.d:0,how:e?e.how:'',from:from===h&&h?'hôtel':''});cur=start+actDur(a)*60;if(hasGeo(a))prev=a});
  return [...out,...timed].sort((p,q)=>p.s-q.s)}
 function autoPlace(t,it){ORG_OVR=it;const x={all:false,seed:1,mode:'auto'};
  try{orgRun(t,x);const {pd,mov}=orgSets(t,false,'auto'),upd={};
