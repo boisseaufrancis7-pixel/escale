@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='24';
+const APPV='25';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -488,7 +488,7 @@ function convHtml(t){const o=convOut(t),x=o.x;
 <div class="sub">${x.r?`1 ${esc(o.from)} = ${fmtR(x.r)} ${esc(o.to)} · 1 ${esc(o.to)} = ${fmtR(1/x.r)} ${esc(o.from)}${x.d?' · taux du '+esc(fmtDay(x.d)):''}`:x.busy?'Recherche du taux…':'Taux introuvable : il faut du réseau la première fois pour cette paire de monnaies.'}</div></div>`}
 function tMoney(t){
  const b=balances(t),st=settle(b),sub=V.sub;
- let h=dayBudget(t)+`<div class="seg" role="group" aria-label="Argent"><button data-act="sub" data-v="list" aria-pressed="${sub==='list'}">Dépenses</button><button data-act="sub" data-v="bal" aria-pressed="${sub==='bal'}">Soldes${st.length?' ('+st.length+')':''}</button><button data-act="sub" data-v="bud" aria-pressed="${sub==='bud'}">Budget</button><button data-act="sub" data-v="conv" aria-pressed="${sub==='conv'}">Convertir</button></div>`;
+ let h=dayBudget(t)+`<div class="seg" role="group" aria-label="Argent"><button data-act="sub" data-v="bud" aria-pressed="${sub==='bud'}">Budget</button><button data-act="sub" data-v="list" aria-pressed="${sub==='list'}">Dépenses</button><button data-act="sub" data-v="conv" aria-pressed="${sub==='conv'}">Convertir</button><button data-act="sub" data-v="bal" aria-pressed="${sub==='bal'}">Soldes${st.length?' ('+st.length+')':''}</button></div>`;
  if(sub==='conv')return h+convHtml(t);
  if(sub==='list'){
   const l=[...items(t,'exp'),...items(t,'pay')].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0));
@@ -731,7 +731,7 @@ const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
 function trip(t){
  watch(t.id);
  if(!V.tab)V.tab='today';
- const tabs=[['today','Aujourd’hui'],['plan','Jours'],['map','Carte'],['money','Argent'],['vlog','Vlog'],['prep','Préparer']];
+ const tabs=[['prep','Préparer'],['plan','Jours'],['today','Aujourd’hui'],['map','Carte'],['money','Argent'],['vlog','Vlog']];
  const body={today:tToday,plan:tPlan,map:tMap,money:tMoney,vlog:tVlog,prep:tPrep}[V.tab](t);
  const fab={today:today()<=t.end?['newexp','J’ai payé quelque chose']:null,plan:['newact','Ajouter une activité'],money:['newexp','Ajouter une dépense'],vlog:items(t,'vlog').length?['newvlog','Ajouter un souvenir']:null}[V.tab];
  const b=balances(t),mine=ME[t.id]?b[ME[t.id]]||0:null;
