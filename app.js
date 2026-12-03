@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='29';
+const APPV='30';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -693,27 +693,6 @@ function applyActMove(t,id,day,ids){const L=items(t,'act'),by=Object.fromEntries
  document.addEventListener('click',e=>{if(DRAG.swallow&&Date.now()-DRAG.swallow<400){e.stopPropagation();e.preventDefault()}},true);
 })();
 
-/* ---------- Supprimer pour tout le monde : code à 4 chiffres ----------
-   Le code est rangé dans trips/{id}/lock/pin, que personne ne peut lire (règles Firebase).
-   Pour supprimer : on écrit le code dans le voyage (refusé si faux), puis on efface. */
-const pinOk=v=>/^[0-9]{4}$/.test(v||'');
-async function setPin(t,pin){if(St.mode!=='fb'||t.id==='demo'){Save.trip({...t,locked:true,pin});return true}
- if(navigator.onLine===false)throw new Error('offline');
- const perm=e=>String(e&&(e.code||e.message)||e).includes('permission');
- let exists=false;try{await F.setDoc(F.doc(F.db,'trips',t.id,'lock','pin'),{pin})}catch(e){if(!perm(e))throw e;exists=true}
- // Test : seules les nouvelles règles acceptent « locked ». Refusé = règles Firebase pas publiées.
- try{await F.updateDoc(F.doc(F.db,'trips',t.id),{locked:true})}catch(e){if(perm(e))throw new Error('rules');throw e}
- if(exists)throw new Error('exists');return true}
-async function deleteAll(t,pin){const tid=t.id;
- if(tid==='demo'){forget('demo');return true}
- if(St.mode!=='fb'){if(t.pin&&t.pin!==pin)return false;await Save.delTrip(tid);return true}
- if(navigator.onLine===false)throw new Error('offline');
- try{await F.updateDoc(F.doc(F.db,'trips',tid),{del:pin})}catch(e){if(String(e.code||e).includes('permission'))return false;throw e}
- const list=(St.items[tid]||[]).slice();forget(tid);
- for(const i of list){try{await F.deleteDoc(F.doc(F.db,'trips',tid,'items',i.id))}catch(e){}}
- await F.deleteDoc(F.doc(F.db,'trips',tid));try{await F.deleteDoc(F.doc(F.db,'trips',tid,'lock','pin'))}catch(e){}
- return true}
-
 /* ---------- Sauvegarder mes liens ---------- */
 function linksText(){const ts=St.trips.filter(t=>t.id!=='demo').sort((a,b)=>(a.start||'').localeCompare(b.start||''));
  return 'Mes voyages Escale (garde ce message : il permet de retrouver tes voyages sur un autre téléphone)\n\n'+ts.map(t=>'• '+t.name+' ('+fmtRange(t.start,t.end)+')\n'+inviteLink(t)).join('\n\n')}
@@ -845,9 +824,8 @@ ${s.rateMsg?`<div class="sub">${esc(s.rateMsg)}</div>`:''}<button type="button" 
 <label class="ck"><input type="checkbox" data-chk="rateAuto" ${x.rateAuto!==false?'checked':''}>Mettre à jour le taux automatiquement chaque jour</label>
 <div class="sub">Chaque dépense garde le taux du jour où elle a été ajoutée : les comptes déjà faits ne bougent pas.</div></div>`:''}
 <label class="f">Budget total du groupe (${esc(x.home)}, optionnel)<input type="text" inputmode="decimal" data-k="budTxt" value="${esc(x.budTxt)}" placeholder="Ex. : 4000"></label>
-${s.isNew?`<label class="f">Code de suppression (4 chiffres)<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}" placeholder="Ex. : 2580"></label><div class="sub">Il servira à supprimer le voyage pour tout le monde. Garde-le pour toi : tes amis pourront seulement retirer le voyage de leur téléphone.</div>`:''}
 ${err}<button class="btn pri" type="submit">${s.isNew?'Créer le voyage':'Enregistrer'}</button>
-${s.isNew?'':`<button type="button" class="btn" data-act="export">Sauvegarder le voyage (fichier)</button><button type="button" class="btn" data-act="leave">Supprimer de mon téléphone</button><div class="sub">Le voyage reste pour les autres.</div><button type="button" class="btn danger" data-act="deltrip">Supprimer pour tout le monde</button><div class="sub">${x.locked?'Demande le code de suppression à 4 chiffres.':'Aucun code de suppression : tu devras d’abord en choisir un.'}</div>`}${cancel}`)}
+${s.isNew?'':`<button type="button" class="btn" data-act="export">Sauvegarder le voyage (fichier)</button><button type="button" class="btn danger" data-act="leave">Supprimer de mon téléphone</button><div class="sub">Le voyage disparaît seulement de ton téléphone : il reste pour les autres voyageurs.</div>`}${cancel}`)}
  if(s.type==='act'){const x=s.x,ds=days(t);return wrap(s.isNew?'Nouvelle activité':'Modifier l’activité',`
 <label class="f">Quoi?<input type="text" data-k="title" value="${esc(x.title)}" placeholder="Ex. : Visite du château" maxlength="80"></label>
 <div class="two"><label class="f">Jour<select data-k="day"><option value="__auto" ${x.day==='__auto'?'selected':''}>Sans date (auto)</option><option value="" ${x.day===''?'selected':''}>Garder en idée</option>${ds.map((d,i)=>`<option value="${d}" ${d===x.day?'selected':''}>Jour ${i+1} · ${esc(fmtDay(d))}</option>`).join('')}</select></label>
@@ -886,7 +864,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='join')return wrap('Rejoindre un voyage',`<div class="sub">Colle ici le lien d’invitation qu’un ami t’a envoyé, ou le texte de « Sauvegarder mes liens » pour récupérer tous tes voyages d’un coup.</div>${err}<label class="f">Lien d’invitation<input type="text" data-k="link" value="${esc(s.x.link)}" placeholder="https://…?join=…" autocomplete="off"></label><button type="button" class="btn" data-act="pastejoin">Coller le lien copié</button><button class="btn pri">Rejoindre</button>${cancel}`);
  if(s.type==='invite')return wrap('Inviter les voyageurs',`<div class="sub">${s.copied?'Lien copié! ':''}Envoie ce lien dans la conversation du groupe. Chaque personne l’ouvre, choisit son prénom et le voyage reste dans son Escale, comme si elle l’avait créé. Toute personne qui a le lien peut modifier le voyage.</div><div class="linkbox">${esc(s.link)}</div><button type="button" class="btn pri" data-act="copylink">Copier le lien</button><button type="button" class="btn" data-act="close">Fermer</button>`);
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
- if(s.type==='leave')return wrap('Supprimer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation.</div><button type="button" class="btn pri" data-act="leaveok">Supprimer de mon téléphone</button>${cancel}`);
+ if(s.type==='leave')return wrap('Supprimer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation (garde-le avec « Sauvegarder mes liens »).</div><button type="button" class="btn pri" data-act="leaveok">Supprimer de mon téléphone</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
 <div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
@@ -910,13 +888,6 @@ ${x.videos.length<5?`<div class="addrow"><input type="url" id="vidurl" placehold
 <div class="sub">Publie ta vidéo sur YouTube (non répertoriée), TikTok, Instagram ou Google Photos, puis colle le lien ici.</div>`:''}
 ${err}<button class="btn pri" type="submit" ${s.busy?'disabled':''}>${s.isNew?'Publier le souvenir':'Enregistrer'}</button>
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delvlog">Supprimer le souvenir</button>`}${cancel}`)}
- if(s.type==='deltrip'){const x=s.x;if(!t.locked&&!x.setting&&t.id!=='demo')return wrap('Choisir un code de suppression',`<div class="sub">Ce voyage n’a pas encore de code. Choisis-en un de 4 chiffres : il faudra le donner pour supprimer le voyage pour tout le monde. Le premier code choisi ne peut plus être changé.</div>${err}
-<label class="f">Code (4 chiffres)<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label><label class="f">Répète le code<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin2" value="${esc(x.pin2||'')}"></label>
-<button class="btn pri" type="submit">Enregistrer le code</button>${cancel}`);
-  return wrap('Supprimer « '+esc(t.name)+' » pour tout le monde?',`<div class="sub">Le programme, les réservations, les dépenses et le Vlog seront effacés pour tous les voyageurs. On ne peut pas annuler.</div>
-<button type="button" class="btn" data-act="export">D’abord, sauvegarder le voyage (fichier)</button>${err}
-${t.id==='demo'?'':`<label class="f">Code de suppression<input type="text" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-k="pin" value="${esc(x.pin||'')}"></label>`}
-<button class="btn danger" type="submit"${s.busy?' disabled':''}>${s.busy?'Suppression…':'Supprimer pour de bon'}</button>${cancel}`)}
  if(s.type==='links')return wrap('Mes liens',`<div class="sub">Copie ce texte (appui long) et garde-le dans tes notes ou envoie-le-toi.</div><textarea rows="10" readonly style="font-size:14px">${esc(s.text)}</textarea>${cancel}`);
  if(s.type==='copy')return wrap('Bilan à envoyer',`<div class="sub">${s.copied?'Copié! Colle-le dans la conversation du groupe.':'Sélectionne le texte et copie-le.'}</div><textarea class="copy" readonly>${esc(s.text)}</textarea><button type="button" class="btn" data-act="close">Fermer</button>`);
  return ''}
@@ -946,14 +917,6 @@ function openExp(e){const t=curT();
 
 /* ---------- Enregistrer ---------- */
 function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet()};
- if(s.type==='deltrip'){if(s.busy)return;const off=()=>bad('Il faut du réseau pour cette action.');
-  if(!t.locked&&!x.setting&&t.id!=='demo'){if(!pinOk(x.pin))return bad('Le code doit avoir 4 chiffres.');if(x.pin!==x.pin2)return bad('Les deux codes ne sont pas pareils.');
-   s.busy=true;setPin(t,x.pin).then(()=>{s.busy=false;x.setting=true;x.pin='';x.pin2='';s.err='';toast('Code enregistré. Garde-le bien!');paintSheet()}).catch(e=>{s.busy=false;const m=String(e&&e.message||e);if(m.includes('offline'))return off();
-   if(m.includes('rules'))return bad('Firebase a refusé d’enregistrer le code : les nouvelles règles ne sont pas publiées dans la console Firebase (Firestore › Règles › Publier).');
-   if(m.includes('exists')){x.setting=true;x.pin='';x.pin2='';return bad('Ce voyage a déjà un code de suppression : entre-le ci-dessous.')}
-   bad('Erreur Firebase : '+m)});return}
-  if(t.id!=='demo'&&!pinOk(x.pin))return bad('Entre le code de 4 chiffres.');
-  s.busy=true;s.err='';paintSheet();deleteAll(t,x.pin).then(ok=>{s.busy=false;if(!ok)return bad('Code incorrect.');V.sheet=null;paintSheet();location.hash='';toast('Voyage supprimé pour tout le monde.')}).catch(e=>{s.busy=false;String(e.message||e).includes('offline')?off():bad('La suppression n’a pas marché. Réessaie avec du réseau.')});return}
  if(s.type==='links')return;
  if(s.type==='org')return applyOrg(t,x);
  if(s.type==='join'){const ids=[...new Set([...String(x.link||'').matchAll(/join[-=]([a-z0-9]{16,})/gi)].map(m=>m[1]))];if(!ids.length){const one=joinId(x.link);if(one)ids.push(one)}
@@ -976,15 +939,14 @@ function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet
   if(diffDays(x.start,x.end)>89)return bad('Un voyage peut durer 90 jours au maximum.');
   const people=x.people.map(p=>({id:p.id,name:p.name.trim()})).filter(p=>p.name);
   if(!people.length)return bad('Écris au moins ton prénom.');
-  if(s.isNew&&!pinOk(x.pin))return bad('Choisis un code de suppression de 4 chiffres.');
   if(new Set(people.map(p=>p.name.toLowerCase())).size!==people.length)return bad('Deux personnes ont le même prénom : ajoute une initiale.');
   let rate=1;if(x.cur!==x.home){rate=parseRate(x.rateTxt);if(isNaN(rate))return bad('Entre le taux de change (ex. : 1,50).')}
   let budget=0;if(x.budTxt.trim()){budget=parseAmt(x.budTxt);if(!(budget>0))return bad('Le budget doit être un montant valide.')}
   if(!s.isNew&&t){const used=new Set();(St.items[t.id]||[]).forEach(i=>{if(i.by)used.add(i.by);if(i.to)used.add(i.to);(i.split||[]).forEach(p=>used.add(p));Object.keys(i.parts||{}).forEach(p=>used.add(p))});
    const gone=t.people.filter(p=>!people.some(q=>q.id===p.id)&&used.has(p.id));if(gone.length)return bad(gone[0].name+' a des dépenses : on ne peut pas le retirer du voyage.')}
-  const trip={id:x.id,name:x.name.trim(),dest:x.dest.trim(),start:x.start,end:x.end,people,home:x.home,cur:x.cur,rate,rateAuto:x.rateAuto!==false,rateDate:x.rateDate||today(),budget,created:x.created||Date.now()};if(x.locked)trip.locked=true;if(x.pin&&St.mode!=='fb'){trip.pin=x.pin;trip.locked=true}if(x.geo&&x.geo===trip.dest){trip.geo=x.geo;trip.lat=x.lat;trip.lng=x.lng}
+  const trip={id:x.id,name:x.name.trim(),dest:x.dest.trim(),start:x.start,end:x.end,people,home:x.home,cur:x.cur,rate,rateAuto:x.rateAuto!==false,rateDate:x.rateDate||today(),budget,created:x.created||Date.now()};if(x.geo&&x.geo===trip.dest){trip.geo=x.geo;trip.lat=x.lat;trip.lng=x.lng}
   if(s.isNew)ME[trip.id]=people[0].id,saveMe();
-  V.sheet=null;paintSheet();Save.trip(trip);locateTrip(trip);if(s.isNew&&St.mode==='fb'){const pin=x.pin;setTimeout(()=>setPin({...trip},pin).catch(()=>toast('Le code de suppression n’a pas pu être enregistré : tu pourras le choisir plus tard.')),600)}if(s.isNew){V.tab=null;location.hash='t-'+trip.id;setTimeout(()=>{V.sheet={type:'invite',link:inviteLink(trip)};paintSheet()},350)}else toast('Voyage mis à jour.');return}
+  V.sheet=null;paintSheet();Save.trip(trip);locateTrip(trip);if(s.isNew){V.tab=null;location.hash='t-'+trip.id;setTimeout(()=>{V.sheet={type:'invite',link:inviteLink(trip)};paintSheet()},350)}else toast('Voyage mis à jour.');return}
  if(s.type==='act'){
   if(!x.title.trim())return bad('Écris le nom de l’activité.');
   let cost=0;if(x.costTxt.trim()){cost=parseAmt(x.costTxt);if(isNaN(cost)||cost<0)return bad('Le coût doit être un montant valide.')}
@@ -1047,7 +1009,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='basics'){['Passeport valide au moins 6 mois après le retour','Assurance voyage','Prévenir la banque du voyage','Adaptateur de prise électrique','Copies des documents importants','Chargeurs et batterie externe','Médicaments','Un peu d’argent local'].forEach((x,i)=>Save.item(t.id,{id:uid(),type:'todo',text:x,done:false,t:Date.now()+i}))}
  else if(a==='delitem'){const x=V.sheet.x,full=(St.items[t.id]||[]).find(i=>i.id===x.id);V.sheet=null;paintSheet();Save.del(t.id,x.id);if(full){const c=JSON.parse(JSON.stringify(full));toast('Supprimé.',()=>Save.item(t.id,c))}}
  else if(a==='paid'){const it={id:uid(),type:'pay',by:b.dataset.f,to:b.dataset.t,amount:+b.dataset.c,date:today(),t:Date.now()};Save.item(t.id,it);toast('Remboursement noté.',()=>Save.del(t.id,it.id))}
- else if(a==='deltrip'){V.sheet={type:'deltrip',x:{}};paintSheet()}
+ 
  else if(a==='invite'&&t&&t.id==='demo'){toast('Dans l’exemple, l’invitation est désactivée. Crée ton vrai voyage pour inviter tes amis.')}
  else if(a==='invite'){const link=inviteLink(t);if(navigator.share){try{await navigator.share({title:'Escale – '+t.name,text:'Rejoins notre voyage « '+t.name+' » sur Escale :',url:link});return}catch(err){if(err&&err.name==='AbortError')return}}
   let ok=false;try{await navigator.clipboard.writeText(link);ok=true}catch(err){}V.sheet={type:'invite',link,copied:ok};paintSheet()}
@@ -1090,7 +1052,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='leaveok'){const tid=t.id;V.sheet=null;paintSheet();forget(tid);location.hash='';render()}
  else if(a==='forget'){forget(id);render()}
  else if(a==='geoall'){const l=[...items(t,'act').filter(x=>x.place),...items(t,'doc').filter(x=>x.addr)].filter(x=>x.geo!==geoQuery(t,x));toast('Placement de '+l.length+' lieu'+(l.length>1?'x':'')+' sur la carte…');l.forEach(x=>locate(t,x))}
- else if(a==='deltripok'){const tid=t.id;V.sheet=null;paintSheet();location.hash='';await Save.delTrip(tid);toast('Voyage supprimé.')}
+
  else if(a==='copy'){const bl=balances(t),st=settle(bl);
   const text=`${t.name} — bilan Escale\nTotal dépensé : ${money(spent(t),t.home)}\n\n`+t.people.map(p=>{const v=bl[p.id]||0;return `${p.name} : ${v>0?'récupère '+money(v,t.home):v<0?'doit '+money(-v,t.home):'quitte'}`}).join('\n')+'\n\n'+(st.length?'Pour tout régler :\n'+st.map(s=>`• ${nm(t,s.from)} doit ${money(s.cents,t.home)} à ${nm(t,s.to)}`).join('\n'):'Tout le monde est quitte!');
   let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(err){}V.sheet={type:'copy',text,copied:ok};paintSheet()}

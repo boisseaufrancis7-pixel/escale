@@ -1,8 +1,8 @@
 // Escale — service worker : permet d'installer l'appli et de l'ouvrir sans réseau.
 // Stratégie « réseau d'abord » : la version en ligne est toujours prise si possible,
 // la copie en cache sert seulement hors ligne.
-const CACHE = 'escale-v29';
-const SHELL = ['./', 'index.html', 'app.js?v=29', 'firebase-config.js?v=29', 'manifest.webmanifest',
+const CACHE = 'escale-v30';
+const SHELL = ['./', 'index.html', 'app.js?v=30', 'firebase-config.js?v=30', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
