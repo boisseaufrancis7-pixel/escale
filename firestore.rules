@@ -4,20 +4,38 @@ rules_version = '2';
 // - Connexion anonyme obligatoire (faite automatiquement par l'appli).
 // - Impossible de lister les voyages : il faut l'identifiant secret du lien d'invitation.
 // - Types et tailles vérifiés pour éviter les abus.
+// - Supprimer un voyage pour tout le monde demande le code à 4 chiffres (caché dans lock/pin).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     match /trips/{tid} {
       allow get: if request.auth != null;
       allow list: if false;
+      // « del » = demande de suppression : acceptée seulement avec le bon code.
       allow create, update: if request.auth != null
         && tid.size() >= 16
-        && request.resource.data.keys().hasOnly(['name', 'dest', 'start', 'end', 'people', 'home', 'cur', 'rate', 'rateAuto', 'rateDate', 'budget', 'created', 'geo', 'lat', 'lng'])
+        && request.resource.data.keys().hasOnly(['name', 'dest', 'start', 'end', 'people', 'home', 'cur', 'rate', 'rateAuto', 'rateDate', 'budget', 'created', 'geo', 'lat', 'lng', 'locked', 'del'])
+        && (!('del' in request.resource.data) || (exists(/databases/$(database)/documents/trips/$(tid)/lock/pin) && request.resource.data.del == get(/databases/$(database)/documents/trips/$(tid)/lock/pin).data.pin))
         && request.resource.data.name is string && request.resource.data.name.size() <= 60
         && request.resource.data.dest is string && request.resource.data.dest.size() <= 80
         && request.resource.data.people is list && request.resource.data.people.size() <= 30
         && request.resource.data.start is string && request.resource.data.end is string;
-      allow delete: if request.auth != null;
+      // Supprimer pour tout le monde : seulement après avoir donné le bon code.
+      allow delete: if request.auth != null
+        && exists(/databases/$(database)/documents/trips/$(tid)/lock/pin)
+        && resource.data.get('del', '') == get(/databases/$(database)/documents/trips/$(tid)/lock/pin).data.pin;
+
+      // Code de suppression : personne ne peut le lire. Choisi une seule fois.
+      match /lock/{lid} {
+        allow read, update: if false;
+        allow create: if request.auth != null && lid == 'pin'
+          && exists(/databases/$(database)/documents/trips/$(tid))
+          && request.resource.data.keys().hasOnly(['pin'])
+          && request.resource.data.pin is string && request.resource.data.pin.matches('^[0-9]{4}$');
+        allow delete: if request.auth != null
+          && (!exists(/databases/$(database)/documents/trips/$(tid))
+              || get(/databases/$(database)/documents/trips/$(tid)).data.get('del', '') == resource.data.pin);
+      }
 
       match /items/{iid} {
         allow read: if request.auth != null;
