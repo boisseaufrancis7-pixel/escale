@@ -280,6 +280,7 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 .cq{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cq .btn{padding:0;min-height:44px}
 .curinfo{font-size:14px;color:var(--mut);margin-top:-6px;padding-left:4px}.curinfo b{color:var(--ink)}
 .orgbtn{margin-bottom:4px}
+.orgtr{font-size:13px;color:var(--mut);padding-left:56px;margin:-2px 0}
 .orgday{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
 .orgit{display:flex;align-items:center;gap:10px;min-height:44px}.orgit .time{width:46px;flex:none;font-weight:700;color:var(--sun)}
 .orgit .grow{display:flex;flex-direction:column;min-width:0}.orgit select{width:auto;min-width:76px;min-height:40px;flex:none}
@@ -291,7 +292,7 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="firebase-config.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

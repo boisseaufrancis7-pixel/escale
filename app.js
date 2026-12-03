@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='20';
+const APPV='21';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -293,7 +293,8 @@ function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all),r=rnd(x.seed*
  // 3. Attribution en respectant le temps disponible et les jours de fermeture.
  const dist=(a,d)=>ctr[d]?hav(a,ctr[d]):1e7;
  const pref=geo.map(a=>{const l=ds.filter(d=>open(a,d)).sort((x,y)=>dist(a,x)-dist(a,y));return {a,l,reg:l.length>1?dist(a,l[1])-dist(a,l[0]):1e9}}).sort((p,q)=>q.reg-p.reg);
- const put=(a,l)=>{if(!l.length){asg[a.id]='';return}let d=l.find(d=>load[d]+actDur(a)<=cap[d]);if(!d)d=l.slice().sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))[0];asg[a.id]=d;load[d]+=actDur(a)};
+ const trH=(a,d)=>{const c=ctr[d]||hotelFor(t,d);return hasGeo(a)&&c?Math.min(2,estTravel(c,a,MODE,true).s/3600):0.25};
+ const put=(a,l)=>{if(!l.length){asg[a.id]='';return}let d=l.find(d=>load[d]+actDur(a)+trH(a,d)<=cap[d]);if(!d)d=l.slice().sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))[0];asg[a.id]=d;load[d]+=actDur(a)+trH(a,d)};
  pref.forEach(p=>put(p.a,p.l));
  mov.filter(a=>!hasGeo(a)).sort((a,b)=>actDur(b)-actDur(a)).forEach(a=>put(a,ds.filter(d=>open(a,d)).sort((x,y)=>(load[x]-cap[x])-(load[y]-cap[y]))));
  x.asg=asg}
@@ -301,28 +302,28 @@ function orgRun(t,x){const {ds:all,pd:ds,fix,mov}=orgSets(t,x.all),r=rnd(x.seed*
 function orgDay(t,d,x){const {ds,fix,mov}=orgSets(t,x.all),i=ds.indexOf(d);
  const timed=fix.filter(a=>a.day===d&&a.time).map(a=>({a,s:toMin(a.time),e:toMin(a.time)+actDur(a)*60,fixed:1}));
  const todo=[...fix.filter(a=>a.day===d&&!a.time),...mov.filter(a=>x.asg[a.id]===d)];
- const h=hotelFor(t,d),spd=(MODES[MODE]||MODES.foot)[2]*1000/60;
+ const h=hotelFor(t,d);
  let pos=h||null;const ord=[],left=todo.filter(hasGeo);
  if(left.length&&left.length<=7){// petit nombre : on essaie tous les ordres et on garde le plus court
   let best=null,bc=Infinity;const go=(path,rest,c)=>{if(c>=bc)return;if(!rest.length){bc=c;best=path;return}rest.forEach((p,j)=>{const last=path.length?path[path.length-1]:pos;go([...path,p],rest.filter((_,k)=>k!==j),c+(last?hav(last,p):0))})};go([],left,0);ord.push(...best)}
  else while(left.length){let bj=0;if(pos){let bd=Infinity;left.forEach((a,j)=>{const dd=hav(pos,a);if(dd<bd){bd=dd;bj=j}})}const a=left.splice(bj,1)[0];ord.push(a);pos=a}
  ord.push(...todo.filter(a=>!hasGeo(a)));
  let cur=i===0&&ds.length>1?14*60:9*60+30;if(d===today()){const n=new Date();cur=Math.max(cur,n.getHours()*60+n.getMinutes()+30)}let lunch=false,prev=h||null;const out=[];
- ord.forEach(a=>{const tr=prev&&hasGeo(a)&&hasGeo(prev)?Math.min(45,Math.round(hav(prev,a)*1.3/spd)):(out.length?15:0);cur+=tr;
+ ord.forEach(a=>{const e=prev&&hasGeo(a)&&hasGeo(prev)?estTravel(prev,a,MODE,true):null,tr=e?Math.round(e.s/60):(out.length?15:0);cur+=tr;
   if(!lunch&&cur>=12*60){cur+=cur>=13*60?30:60;lunch=true}
   cur=Math.ceil(cur/15)*15;
   for(let g=0;g<10;g++){const c=timed.find(f=>cur<f.e&&cur+actDur(a)*60>f.s);if(!c)break;cur=Math.ceil(c.e/15)*15}
-  out.push({a,s:cur,e:cur+actDur(a)*60});cur+=actDur(a)*60;if(hasGeo(a))prev=a});
+  out.push({a,s:cur,e:cur+actDur(a)*60,tr,trd:e?e.d:0,how:e?e.how:'',from:prev===h&&h?'hôtel':''});cur+=actDur(a)*60;if(hasGeo(a))prev=a});
  return [...out,...timed].sort((p,q)=>p.s-q.s)}
 function openOrg(t){const x={all:false,seed:1};orgRun(t,x);V.sheet={type:'org',x};paintSheet()}
 function orgHtml(t,s,wrap,cancel){const x=s.x,{ds:allD,pd:ds,mov,fix}=orgSets(t,x.all),movIds=new Set(mov.map(a=>a.id));
  if(!ds.length)return wrap('Organiser mes jours',`<div class="sub">Ce voyage est terminé : il n’y a plus de jours à organiser.</div>${cancel}`);
  if(!mov.length)return wrap('Organiser mes jours',`<div class="sub">Il n’y a aucune activité à placer. Ajoute tes envies dans « Idées » (sans choisir de jour), puis reviens ici.</div><label class="ck"><input type="checkbox" data-chk="all" ${x.all?'checked':''}>Réorganiser aussi les activités déjà placées sans heure</label>${cancel}`);
- const days=ds.map(d=>{const i=allD.indexOf(d),l=orgDay(t,d,x),tot=l.reduce((s,p)=>s+actDur(p.a),0),cap=orgCap(t,d,allD);
-  return `<div class="orgday"><div class="row" style="justify-content:space-between"><b>Jour ${i+1} · ${esc(fmtDay(d))}</b><span class="sub${tot>cap?' neg':''}">${tot?tot+' h'+(tot>cap?' · chargé':''):'libre'}</span></div>
-${l.map(p=>`<div class="orgit"><span class="time">${fromMin(p.s)}</span><span class="grow"><span class="t1">${esc(p.a.title)}</span><span class="sub">${p.fixed||!movIds.has(p.a.id)?'Déjà prévu · ':''}${esc(DURS.find(z=>z[0]===actDur(p.a))?.[1]||actDur(p.a)+' h')}${(p.a.closed||[]).length?' · fermé '+p.a.closed.map(n=>WD[n]).join(', '):''}${hasGeo(p.a)?'':' · pas sur la carte'}</span></span>${movIds.has(p.a.id)?`<select data-org="${esc(p.a.id)}" aria-label="Changer le jour de « ${esc(p.a.title)} »">${ds.map((dd,j)=>`<option value="${dd}" ${dd===d?'selected':''}>J${allD.indexOf(dd)+1}</option>`).join('')}<option value="">Idée</option></select>`:''}</div>`).join('')||'<div class="sub">Journée libre</div>'}</div>`}).join('');
+ const days=ds.map(d=>{const i=allD.indexOf(d),l=orgDay(t,d,x),act=l.reduce((s,p)=>s+actDur(p.a),0),trm=l.reduce((s,p)=>s+(p.tr||0),0),tot=act+trm/60,cap=orgCap(t,d,allD);
+  return `<div class="orgday"><div class="row" style="justify-content:space-between"><b>Jour ${i+1} · ${esc(fmtDay(d))}</b><span class="sub${tot>cap?' neg':''}">${act?act+' h'+(trm?' + '+fmtDur(trm*60)+' de trajet':'')+(tot>cap?' · chargé':''):'libre'}</span></div>
+${l.map(p=>`${p.tr?`<div class="orgtr">↓ ${fmtDur(p.tr*60)} ${MTXT[p.how]||''}${p.trd?' · '+fmtKm(p.trd):''}${p.from?' depuis l’hôtel':''}</div>`:''}<div class="orgit"><span class="time">${fromMin(p.s)}</span><span class="grow"><span class="t1">${esc(p.a.title)}</span><span class="sub">${p.fixed||!movIds.has(p.a.id)?'Déjà prévu · ':''}${esc(DURS.find(z=>z[0]===actDur(p.a))?.[1]||actDur(p.a)+' h')}${(p.a.closed||[]).length?' · fermé '+p.a.closed.map(n=>WD[n]).join(', '):''}${hasGeo(p.a)?'':' · pas sur la carte'}</span></span>${movIds.has(p.a.id)?`<select data-org="${esc(p.a.id)}" aria-label="Changer le jour de « ${esc(p.a.title)} »">${ds.map((dd,j)=>`<option value="${dd}" ${dd===d?'selected':''}>J${allD.indexOf(dd)+1}</option>`).join('')}<option value="">Idée</option></select>`:''}</div>`).join('')||'<div class="sub">Journée libre</div>'}</div>`}).join('');
  const un=mov.filter(a=>!x.asg[a.id]);
- return wrap('Organiser mes jours',`<div class="sub">Proposition : les activités proches sont regroupées le même jour, dans l’ordre le plus court à partir de l’hôtel. Rien n’est enregistré avant « Appliquer ».</div>
+ return wrap('Organiser mes jours',`<div class="sub">Proposition : les activités proches sont regroupées le même jour, dans l’ordre le plus court à partir de l’hôtel. Trajets estimés ${MODE==='foot'?'à pied jusqu’à 2 km, puis en transport':MTXT[MODE]} (mode choisi dans l’onglet Carte). Rien n’est enregistré avant « Appliquer ».</div>
 ${days}${un.length?`<div class="orgday"><b>Restent en idées</b>${un.map(a=>`<div class="orgit"><span class="grow t1">${esc(a.title)}</span><select data-org="${esc(a.id)}" aria-label="Choisir le jour de « ${esc(a.title)} »"><option value="">Idée</option>${ds.map((dd,j)=>`<option value="${dd}">J${allD.indexOf(dd)+1}</option>`).join('')}</select></div>`).join('')}</div>`:''}
 <label class="ck"><input type="checkbox" data-chk="all" ${x.all?'checked':''}>Réorganiser aussi les activités déjà placées sans heure</label>
 <button class="btn pri" type="submit">Appliquer ce programme</button><button type="button" class="btn" data-act="orgagain">Proposer une autre répartition</button>${cancel}`)}
@@ -335,7 +336,15 @@ function applyOrg(t,x){const {pd:ds,fix,mov}=orgSets(t,x.all),prev=[],upd={};
 
 const DAYC=['#0A74B4','#E5484D','#0E2233','#38A3E0','#B45309','#6D28D9','#0F766E'];
 /* ---------- Itinéraire du jour : hébergement → activités ---------- */
-const MODES={foot:['À pied','walking',4.5],car:['Auto','driving',40],bike:['Vélo','bicycling',14]};
+const MODES={foot:['À pied','walking',4.5],transit:['Transport','transit',20],car:['Auto','driving',25],bike:['Vélo','bicycling',14]};
+const MTXT={foot:'à pied',transit:'en transport',car:'en auto',bike:'à vélo'};
+const CAR_TRAFIC=1.35,CAR_PARK=180; // marge trafic en ville + stationnement (secondes) par trajet en auto
+// Estimation d'un trajet (sans réseau). mixed = à pied pour les courtes distances, transport au-delà de 2 km.
+function estTravel(a,b,mode,mixed){const d0=hav(a,b);
+ if(mode==='transit'||(mode==='foot'&&mixed&&d0*1.3>2000)){if(d0*1.3<=800)return {d:d0*1.3,s:d0*1.3/(4.5/3.6),how:'foot'};const d=d0*1.35;return {d,s:600+d/(20/3.6),how:'transit'}}
+ if(mode==='car'){const d=d0*1.4;return {d,s:CAR_PARK+d/(25/3.6),how:'car'}}
+ if(mode==='bike'){const d=d0*1.3;return {d,s:d/(14/3.6),how:'bike'}}
+ const d=d0*1.3;return {d,s:d/(4.5/3.6),how:'foot'}}
 let MODE=lsGet('escale-mode','foot');if(!MODES[MODE])MODE='foot';
 let BACK=lsGet('escale-retour',true);
 const hav=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng),h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -346,20 +355,24 @@ function hotelFor(t,day){const hs=items(t,'doc').filter(x=>x.kind==='hotel'&&typ
  return before[0]||hs.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''))[0]}
 function dayStops(t,day){
  const acts=items(t,'act').filter(a=>a.day===day).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||(a.t||0)-(b.t||0));
- const geo=acts.filter(a=>typeof a.lat==='number'),h=hotelFor(t,day),stops=[];
+ const h=hotelFor(t,day),stops=[],tg=acts.filter(a=>a.time&&hasGeo(a)),ug=acts.filter(a=>!a.time&&hasGeo(a));
+ let pos=tg.length?tg[tg.length-1]:h;const geo=[...tg];
+ while(ug.length){let bj=0;if(pos){let bd=Infinity;ug.forEach((a,j)=>{const dd=hav(pos,a);if(dd<bd){bd=dd;bj=j}})}pos=ug.splice(bj,1)[0];geo.push(pos)}
  if(h)stops.push({kind:'hotel',title:h.title,lat:h.lat,lng:h.lng,sub:h.addr});
  geo.forEach((a,i)=>stops.push({kind:'act',n:i+1,title:a.title,time:a.time,lat:a.lat,lng:a.lng,sub:a.place,id:a.id,done:a.done}));
  if(h&&geo.length&&BACK)stops.push({kind:'hotel',back:true,title:h.title,lat:h.lat,lng:h.lng,sub:h.addr});
  return {stops,hotel:h,acts,miss:acts.filter(a=>a.place&&typeof a.lat!=='number'&&a.geo===geoQuery(t,a)),wait:acts.filter(a=>a.place&&a.geo!==geoQuery(t,a))}}
-const routeCache=lsGet('escale-routes',{}),approx={},routeBusy={};
+const routeCache=lsGet('escale-routes2',{}),approx={},routeBusy={};
 const routeKey=(st,mode)=>mode+':'+st.map(x=>x.lat.toFixed(5)+','+x.lng.toFixed(5)).join(';');
 async function fetchRoute(st,mode,key){routeBusy[key]=1;let out=null;
- try{const r=await fetch('https://routing.openstreetmap.de/routed-'+mode+'/route/v1/driving/'+st.map(x=>x.lng+','+x.lat).join(';')+'?overview=full&geometries=geojson');
+ if(mode!=='transit')try{const r=await fetch('https://routing.openstreetmap.de/routed-'+mode+'/route/v1/driving/'+st.map(x=>x.lng+','+x.lat).join(';')+'?overview=full&geometries=geojson');
   const j=await r.json();if(j&&j.code==='Ok'&&j.routes&&j.routes[0])out={legs:j.routes[0].legs.map(l=>({d:l.distance,s:l.duration})),geo:j.routes[0].geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)])}}catch(e){}
- if(out){routeCache[key]=out;const ks=Object.keys(routeCache);while(ks.length>40)delete routeCache[ks.shift()];lsSet('escale-routes',routeCache)}
- else{const sp=MODES[mode][2]*1000/3600;approx[key]={approx:true,at:Date.now(),legs:st.slice(1).map((x,i)=>{const d=hav(st[i],x)*1.3;return {d,s:d/sp}}),geo:st.map(x=>[x.lat,x.lng])}}
+ if(out&&mode==='car')out.legs.forEach(l=>{l.s=l.s*CAR_TRAFIC+CAR_PARK});
+ if(out){routeCache[key]=out;const ks=Object.keys(routeCache);while(ks.length>40)delete routeCache[ks.shift()];lsSet('escale-routes2',routeCache)}
+ else{approx[key]={approx:true,at:Date.now(),legs:st.slice(1).map((x,i)=>estTravel(st[i],x,mode,false)),geo:st.map(x=>[x.lat,x.lng])}}
  delete routeBusy[key];render()}
 function getRoute(st,mode){if(st.length<2)return null;const key=routeKey(st,mode);if(routeCache[key])return routeCache[key];
+ if(mode==='transit'){approx[key]=approx[key]||{approx:true,at:Date.now(),legs:st.slice(1).map((x,i)=>estTravel(st[i],x,'transit')),geo:st.map(x=>[x.lat,x.lng])};return approx[key]}
  const ap=approx[key];if(ap&&Date.now()-ap.at<60000)return ap;if(!routeBusy[key])fetchRoute(st,mode,key);return ap||'loading'}
 const legLink=(a,b,mode)=>'https://www.google.com/maps/dir/?api=1&origin='+a.lat+','+a.lng+'&destination='+b.lat+','+b.lng+'&travelmode='+MODES[mode][1];
 function fullLink(st,mode){const c=x=>x.lat+','+x.lng;let u='https://www.google.com/maps/dir/?api=1&origin='+c(st[0])+'&destination='+c(st[st.length-1])+'&travelmode='+MODES[mode][1];const mid=st.slice(1,-1).slice(0,9);if(mid.length)u+='&waypoints='+mid.map(c).join('%7C');return u}
@@ -385,10 +398,10 @@ function tMap(t){
    let li=`<li class="stop${x.done?' done':''}">${pin}<div class="grow"><div class="sub">${esc(label)}</div><div class="t1">${esc(x.title)}</div>${x.sub?`<div class="sub">${esc(x.sub)}</div>`:''}</div></li>`;
    if(k<stops.length-1){const nx=stops[k+1];
     li+=`<li class="leg"><span class="ll" style="border-color:${x.kind==='hotel'&&k===0?'var(--mut)':col}"></span><div class="grow row" style="justify-content:space-between;gap:8px">
-<span>${leg?`<b>${fmtKm(leg.d)}</b> · ${fmtDur(leg.s)} ${MODES[MODE][0].toLowerCase()}${rt.approx?' <span class="sub">(estimé)</span>':''}`:'<span class="sub">Calcul du trajet…</span>'}</span>
+<span>${leg?`<b>${fmtKm(leg.d)}</b> · ${fmtDur(leg.s)} ${MTXT[leg.how||MODE]}${rt.approx?' <span class="sub">(estimé)</span>':''}`:'<span class="sub">Calcul du trajet…</span>'}</span>
 <a class="btn sm" href="${esc(legLink(x,nx,MODE))}" target="_blank" rel="noopener">Itinéraire</a></div></li>`}
    return li}).join('')+`</ol>`;
-  if(rt&&rt!=='loading')h+=`<div class="tot"><span>Total de la journée</span><b>${fmtKm(tot.d)} · ${fmtDur(tot.s)}</b></div>`;
+  if(rt&&rt!=='loading')h+=`<div class="tot"><span>Total de la journée</span><b>${fmtKm(tot.d)} · ${fmtDur(tot.s)}</b></div>${MODE==='car'?'<div class="sub">Auto : marge ajoutée pour le trafic en ville et le stationnement.</div>':MODE==='transit'?'<div class="sub">Transport en commun : temps estimé (attente comprise). Touche « Itinéraire » pour les horaires exacts dans Google Maps.</div>':''}`;
   h+=`<a class="btn dark full" style="margin-top:10px" href="${esc(fullLink(stops,MODE))}" target="_blank" rel="noopener">Ouvrir tout le trajet dans Google Maps</a>`}
  if(wait.length)h+=`<div class="sub" style="margin-top:10px">Placement sur la carte en cours : ${wait.map(a=>esc(a.title)).join(', ')}.</div>`;
  if(miss.length)h+=`<div class="sub" style="margin-top:10px">Introuvable sur la carte (précise l’adresse) : ${miss.map(a=>esc(a.title)).join(', ')}.</div>`;
@@ -542,7 +555,7 @@ ${nx.where?`<a class="btn sm full" style="margin-top:10px" href="${esc(gmaps(nx.
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Programme du jour</h2><button class="btn sm" data-act="newact" data-day="${d0}" style="min-height:36px;padding:0 10px">+ Ajouter</button></div>
 ${acts.length?acts.map(a=>`<div class="it${a.done?' done':''}"><button class="chk" data-act="tdone" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Marquer « ${esc(a.title)} » comme fait">${a.done?I.check:''}</button><button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place?`<span class="sub">${esc(a.place)}</span>`:''}</span></button></div>`).join(''):`<div class="sub" style="padding-top:8px">Journée libre! Ajoute une activité si l’envie te prend.</div>`}</div>
 ${(()=>{const {stops}=dayStops(t,d0);if(stops.length<2)return '';const rt=getRoute(stops,MODE);let d=0,s=0;if(rt&&rt!=='loading')rt.legs.forEach(l=>{d+=l.d;s+=l.s});
- return `<button class="card row" data-act="gomap" data-v="${d0}" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span class="ico">${I.pin}</span><span class="grow"><span class="t1">Itinéraire du jour</span><span class="sub">${rt&&rt!=='loading'?fmtKm(d)+' · '+fmtDur(s)+' '+MODES[MODE][0].toLowerCase()+' · '+(stops.length-1)+' étape'+(stops.length>2?'s':''):'Calcul du trajet…'}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`})()}
+ return `<button class="card row" data-act="gomap" data-v="${d0}" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span class="ico">${I.pin}</span><span class="grow"><span class="t1">Itinéraire du jour</span><span class="sub">${rt&&rt!=='loading'?fmtKm(d)+' · '+fmtDur(s)+' '+MTXT[MODE]+' · '+(stops.length-1)+' étape'+(stops.length>2?'s':''):'Calcul du trajet…'}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`})()}
 <div class="stats"><div class="card stat"><div class="big-n">${money(sp,t.home)}</div><div class="sub">dépensés aujourd’hui</div></div><button class="card stat" data-act="gobal" style="text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="big-n ${mine>0?'pos':mine<0?'neg':''}">${mine===null?'—':money(Math.abs(mine),t.home)}</div><div class="sub">${mine===null?'choisis ton prénom':mine>0?'on te doit':mine<0?'tu dois':'tu es quitte'}</div></button></div>`}
  return h}
 
