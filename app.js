@@ -95,10 +95,26 @@ async function pump(){if(gbusy)return;gbusy=true;
   try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=fr&q='+encodeURIComponent(q));const j=await r.json();res(j&&j[0]?{lat:+j[0].lat,lng:+j[0].lon}:null)}catch(e){res(null)}
   await sleep(1100)}
  gbusy=false}
+// Deuxième service (Photon) : tolère les noms incomplets et les fautes, cherche d'abord près du voyage.
+async function photon(q,near){try{const r=await fetch('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q)+(near&&typeof near.lat==='number'?'&lat='+near.lat+'&lon='+near.lng:''));const j=await r.json();const f=j&&j.features&&j.features[0];return f?{lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]}:null}catch(e){return null}}
+// Recherche intelligente : plusieurs essais, du plus précis au plus tolérant.
+async function geocodeSmart(t,text,withDest){text=String(text||'').trim();if(!text)return null;
+ const parts=text.split(',').map(x=>x.trim()).filter(Boolean),looksAddr=/\d/.test(text)||parts.length>=3;
+ const tries=[];
+ if(withDest&&!looksAddr&&t.dest&&!text.toLowerCase().includes(String(t.dest).toLowerCase()))tries.push(text+', '+t.dest);
+ tries.push(text);
+ if(parts.length>=3)tries.push(parts.slice(1).join(', '));      // sans le nom du lieu devant l'adresse
+ if(parts.length>=2)tries.push(parts[0]+', '+parts[parts.length-1]); // nom + pays ou ville
+ for(const q of [...new Set(tries)]){const g=await geocode(q);if(g)return g}
+ const near=typeof t.lat==='number'?t:null;
+ for(const q of [...new Set([text,parts.slice(1).join(', ')].filter(Boolean))]){const g=await photon(q,near);if(g)return g}
+ return null}
 const geoQuery=(t,it)=>it.type==='doc'?(it.addr||''):(it.place?it.place+', '+t.dest:'');
-async function locate(t,it){const q=geoQuery(t,it);if(!q)return it;const g=await geocode(q);
+async function locate(t,it){const q=geoQuery(t,it);if(!q)return it;const g=await geocodeSmart(t,it.type==='doc'?it.addr:it.place,it.type!=='doc');
  const cur=(St.items[t.id]||[]).find(i=>i.id===it.id)||it;
  const n={...cur,geo:q,lat:g?g.lat:null,lng:g?g.lng:null};Save.item(t.id,n);return n}
+const regeoDone=new Set();
+function retryMissing(t){if(St.mode!=='fb'&&St.mode!=='local')return;[...items(t,'act').filter(x=>x.place),...items(t,'doc').filter(x=>x.addr)].forEach(x=>{if(typeof x.lat==='number'||x.geo!==geoQuery(t,x)||regeoDone.has(x.id))return;regeoDone.add(x.id);locate(t,x)})}
 async function locateTrip(t){if(t.geo===t.dest)return;const g=await geocode(t.dest);const cur=tripMap[t.id];if(!cur)return;Save.trip({...cur,geo:t.dest,lat:g?g.lat:null,lng:g?g.lng:null})}
 
 /* ---------- Calculs d'argent (comme Moitié, avec devises) ---------- */
@@ -160,7 +176,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='38';
+const APPV='39';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -271,7 +287,7 @@ ${ts.length?`<div class="fab" style="bottom:0;padding-bottom:calc(16px + env(saf
 function tPlan(t){
  const acts=items(t,'act'),d0=today(),ds=days(t);
  const row=a=>`<div class="sw${a.done?' isdone':''}" data-drag="act" data-id="${esc(a.id)}"><div class="swbg" aria-hidden="true">Supprimer</div><div class="it${a.done?' done':''}${V.pop===a.id?' pop':''}"><span class="grip" role="img" aria-label="Glisser pour déplacer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><button class="chk" data-act="tdone" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Marquer « ${esc(a.title)} » comme fait">${a.done?I.check:''}</button>
-<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place||a.auto?`<span class="sub">${esc(a.place||'')}${a.auto&&a.day?(a.place?' · ':'')+'placée par l’appli':''}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div></div>`;
+<button class="main" data-act="editact" data-id="${esc(a.id)}"><span class="time">${esc(a.time||'—')}</span><span class="grow"><span class="t1">${esc(a.title)}</span>${a.place||a.auto?`<span class="sub">${esc(a.place||'')}${a.auto&&a.day?(a.place?' · ':'')+'placée par l’appli':''}${a.place&&typeof a.lat!=='number'&&a.geo===geoQuery(t,a)?'<span class="nf"> · introuvable sur la carte : touche pour corriger</span>':''}</span>`:''}</span>${a.cost?`<span class="amt sub">${money(a.cost,a.cur||t.home)}</span>`:''}</button></div></div>`;
  const sorted=l=>l.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
  loadWx(t);const W=wxCache[t.id+'|'+today()+'|'+t.lat],wd=d=>{const x=W&&W.days&&W.days.find(y=>y.d===d);if(!x)return '';const l=WX[x.code]||['—','cloud'];return `<span class="wxpill" title="${esc(l[0])}">${SV(WI[l[1]],15)}${Math.round(x.max)}°</span>`};
  const nowM=(()=>{const n=new Date();return n.getHours()*60+n.getMinutes()})();
@@ -821,7 +837,7 @@ const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
  money:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
  vlog:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
  prep:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'};
-function trip(t){
+function trip(t){if(t.id!=='demo')setTimeout(()=>retryMissing(t),1500);
  watch(t.id);
  if(!V.tab)V.tab='today';
  const tabs=[['prep','Préparer'],['plan','Jours'],['today','Aujourd’hui'],['map','Carte'],['money','Argent'],['vlog','Vlog']];
