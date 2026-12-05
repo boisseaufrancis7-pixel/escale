@@ -315,6 +315,22 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 @keyframes chkdraw{from{opacity:0;transform:scale(.4) rotate(-20deg)}}
 @keyframes donefade{from{color:var(--ink);text-decoration-color:transparent}}
 @media (prefers-reduced-motion: reduce){.bagfill,.bag.full,.it.pop *{animation:none!important}}
+/* Fond animé : grands nuages pâles derrière tout l'écran */
+#bgsky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#app,#sheet,#toast{position:relative;z-index:1}
+.bgc{position:absolute;left:0;background:#fff;border-radius:999px;opacity:.55;filter:blur(2px)}
+.bgc::before,.bgc::after{content:'';position:absolute;background:#fff;border-radius:50%}
+.bgc.g1{width:260px;height:70px;top:32%;animation:bgcross 120s linear -30s infinite}
+.bgc.g1::before{width:120px;height:120px;left:44px;top:-60px}.bgc.g1::after{width:90px;height:90px;left:150px;top:-38px}
+.bgc.g2{width:200px;height:56px;top:62%;opacity:.45;animation:bgcross 150s linear -95s infinite}
+.bgc.g2::before{width:90px;height:90px;left:34px;top:-45px}.bgc.g2::after{width:70px;height:70px;left:112px;top:-30px}
+.bgc.g3{width:320px;height:84px;top:86%;opacity:.5;animation:bgcross 180s linear -60s infinite}
+.bgc.g3::before{width:150px;height:150px;left:56px;top:-75px}.bgc.g3::after{width:110px;height:110px;left:186px;top:-46px}
+@keyframes bgcross{from{transform:translateX(-360px)}to{transform:translateX(calc(100vw + 40px))}}
+.tband .hsun,.tband .hmoon{top:calc(104px + env(safe-area-inset-top));right:22px;opacity:.9}
+.tband .bandrow{position:relative;z-index:2}
+@media (prefers-reduced-motion: reduce){.bgc{animation:none}}
+@media print{#bgsky{display:none}}
 /* Accueil vivant */
 .hband{position:relative;overflow:hidden;background:linear-gradient(180deg,#CDEBFB 0%,rgba(205,235,251,0) 100%)!important;padding-bottom:18px!important}
 .hband .bin{position:relative;z-index:1}
@@ -328,11 +344,11 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 .hstar.s1{top:24px;right:140px}.hstar.s2{top:56px;right:40px;animation-delay:.8s}.hstar.s3{top:38px;right:200px;animation-delay:1.5s}
 .hcloud{position:absolute;left:0;height:18px;border-radius:999px;background:#fff;opacity:.9}
 .hcloud::before,.hcloud::after{content:'';position:absolute;background:#fff;border-radius:50%}
-.hcloud.q1{width:70px;top:48px;animation:hcross 48s linear -12s infinite}.hcloud.q1::before{width:30px;height:30px;left:12px;top:-15px}.hcloud.q1::after{width:22px;height:22px;left:36px;top:-9px}
-.hcloud.q2{width:52px;height:14px;top:92px;opacity:.7;animation:hcross 64s linear -40s infinite}.hcloud.q2::before{width:22px;height:22px;left:9px;top:-11px}.hcloud.q2::after{width:16px;height:16px;left:27px;top:-6px}
-.hcloud.q3{width:90px;height:22px;top:130px;opacity:.8;animation:hcross 40s linear -28s infinite}.hcloud.q3::before{width:38px;height:38px;left:16px;top:-19px}.hcloud.q3::after{width:28px;height:28px;left:46px;top:-12px}
+.hcloud.q1{width:70px;top:48px;animation:hcross 48s linear infinite}.hcloud.q1::before{width:30px;height:30px;left:12px;top:-15px}.hcloud.q1::after{width:22px;height:22px;left:36px;top:-9px}
+.hcloud.q2{width:52px;height:14px;top:92px;opacity:.7;animation:hcross 64s linear infinite}.hcloud.q2::before{width:22px;height:22px;left:9px;top:-11px}.hcloud.q2::after{width:16px;height:16px;left:27px;top:-6px}
+.hcloud.q3{width:90px;height:22px;top:130px;opacity:.8;animation:hcross 40s linear infinite}.hcloud.q3::before{width:38px;height:38px;left:16px;top:-19px}.hcloud.q3::after{width:28px;height:28px;left:46px;top:-12px}
 .night .hcloud{opacity:.55}
-.hfar{position:absolute;top:70px;left:0;display:flex;align-items:center;color:#4C9ED6;opacity:.75;animation:hfly 22s linear 2s infinite}
+.hfar{position:absolute;top:70px;left:0;display:flex;align-items:center;color:#4C9ED6;opacity:.75;animation:hfly 22s linear infinite}
 .hfar .ftr{width:80px;border-top:2px dashed #8CC4EA;-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000);margin-right:2px}
 @keyframes hcross{from{transform:translateX(-120px)}to{transform:translateX(calc(100vw + 20px))}}
 @keyframes hfly{0%{transform:translate(-120px,20px) rotate(-6deg)}60%,100%{transform:translate(calc(100vw + 20px),-30px) rotate(-6deg)}}
@@ -495,7 +511,7 @@ html.splashing,html.splashing body{overflow:hidden}
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=36"></script>
-<script src="app.js?v=36"></script>
+<script src="firebase-config.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

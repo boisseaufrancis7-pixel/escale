@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='36';
+const APPV='37';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -219,6 +219,10 @@ function buildDemo(){
 const demoBar=()=>`<div class="demo-bar" role="note"><div><b>Voyage exemple</b> · explore et modifie tout, rien n’est enregistré.</div>
 <div class="row"><button class="btn" data-act="newtrip">Créer mon vrai voyage</button><a class="btn ghost" href="#">Quitter l’exemple</a></div></div>`;
 
+// Ciel animé des bandeaux (accueil et voyages). Les délais suivent l'horloge : pas de saut quand l'écran se redessine.
+function skyHtml(){const hr=new Date().getHours(),night=hr<6||hr>=20,dusk=hr>=17&&hr<20,now=Date.now()/1000,dl=(dur,off=0)=>`animation-delay:${-((now+off)%dur).toFixed(1)}s`;
+ const P='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="transform:rotate(90deg)"><path fill="currentColor" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+ return `<div class="hsky${night?' night':dusk?' dusk':''}" aria-hidden="true">${night?'<span class="hmoon"></span><span class="hstar s1"></span><span class="hstar s2"></span><span class="hstar s3"></span>':'<span class="hsun"></span>'}<span class="hcloud q1" style="${dl(48,7)}"></span><span class="hcloud q2" style="${dl(64,31)}"></span><span class="hcloud q3" style="${dl(40,19)}"></span><span class="hfar" style="${dl(22)}"><span class="ftr"></span>${P}</span></div>`}
 function home(){
  const d0=today(),ts=St.trips.slice().sort((a,b)=>(a.start||'').localeCompare(b.start||''));
  const now=ts.filter(t=>t.start<=d0&&t.end>=d0),next=ts.filter(t=>t.start>d0),past=ts.filter(t=>t.end<d0).reverse();
@@ -253,7 +257,7 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
  const hr=new Date().getHours(),night=hr<6||hr>=20,dusk=hr>=17&&hr<20;
  const meName=(()=>{for(const t of St.trips){const p=ME[t.id]&&t.people.find(x=>x.id===ME[t.id]);if(p&&p.name)return p.name}return ''})();
  const hello=(hr>=5&&hr<12?'Bon matin':hr>=12&&hr<18?'Bon après-midi':'Bonsoir')+(meName?', '+meName:'');
- const sky=`<div class="hsky${night?' night':dusk?' dusk':''}" aria-hidden="true">${night?'<span class="hmoon"></span><span class="hstar s1"></span><span class="hstar s2"></span><span class="hstar s3"></span>':'<span class="hsun"></span>'}<span class="hcloud q1"></span><span class="hcloud q2"></span><span class="hcloud q3"></span><span class="hfar"><span class="ftr"></span>${PLN}</span></div>`;
+ const sky=skyHtml();
  return `<div class="band hband">${sky}<div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
 <div class="hhello">${esc(hello)}</div><div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
@@ -824,7 +828,7 @@ function trip(t){
  const body={today:tToday,plan:tPlan,map:tMap,money:tMoney,vlog:tVlog,prep:tPrep}[V.tab](t);
  const fab={today:today()<=t.end?['newexp','J’ai payé quelque chose']:null,plan:['newact','Ajouter une activité'],money:['newexp','Ajouter une dépense'],vlog:items(t,'vlog').length?['newvlog','Ajouter un souvenir']:null}[V.tab];
  const b=balances(t),mine=ME[t.id]?b[ME[t.id]]||0:null;
- return `<div class="band"><div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
+ return `<div class="band hband tband">${skyHtml()}<div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
 <h1>${esc(t.name)}</h1><p class="tag">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))} · ${t.people.length} voyageur${t.people.length>1?'s':''}</p>
 <div class="status">${esc(status(t))}${mine!==null&&St.items[t.id]?' · '+(mine>0?'tu récupères '+money(mine,t.home):mine<0?'tu dois '+money(-mine,t.home):'tu es quitte'):''}</div></div></div>
 <div class="wrap stack">${t.id==='demo'?demoBar():notes()}
@@ -1130,6 +1134,7 @@ ${[1,2,3,4,5].map(n=>`<div class="cloud k${n}"></div>`).join('')}
  pl.addEventListener('pointerup',up);pl.addEventListener('pointercancel',up);
  pl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();fly()}});
  setTimeout(()=>{try{pl.focus({preventScroll:true})}catch(_){}},300)}
+(function(){const b=document.createElement('div');b.id='bgsky';b.setAttribute('aria-hidden','true');b.innerHTML='<span class="bgc g1"></span><span class="bgc g2"></span><span class="bgc g3"></span>';document.body.prepend(b)})();
 handleHash();
 openSplash();
 render();
