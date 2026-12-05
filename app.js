@@ -195,7 +195,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='40';
+const APPV='41';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -613,6 +613,51 @@ const WI={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1
  storm:'<path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 14z"/><path d="M12 14l-2 4h4l-2 4"/>',
  fog:'<path d="M4 10h16M6 14h12M4 18h16M7 6h10"/>'};
 const wxCache={};
+/* ---------- Phrases utiles (hors ligne) ----------
+   Même ordre de phrases pour chaque langue : « traduction|prononciation ». */
+const PHR_FR=['Bonjour','Merci','S’il vous plaît','Excusez-moi','Oui / Non','Combien ça coûte?','L’addition, s’il vous plaît','Où sont les toilettes?','Je ne comprends pas','Parlez-vous anglais?','Au secours!'];
+const PHR={
+en:['Anglais','GB','Hello|hé-lo','Thank you|tèn-kiou','Please|pliz','Excuse me|ex-kiouz mi','Yes / No|yès / no','How much is it?|haou motch iz it','The bill, please|de bil, pliz','Where are the toilets?|ouèr ar de toï-lèts','I don’t understand|aï dont eun-der-stand','Do you speak French?|dou iou spik frèntch','Help!|hèlp'],
+es:['Espagnol','ES','Hola|o-la','Gracias|gra-ssi-as','Por favor|por fa-vor','Disculpe|dis-koul-pé','Sí / No|si / no','¿Cuánto cuesta?|kouan-to kouès-ta','La cuenta, por favor|la kouèn-ta por fa-vor','¿Dónde está el baño?|don-dé ès-ta èl ba-gno','No entiendo|no èn-tièn-do','¿Habla inglés?|a-bla in-glès','¡Ayuda!|a-you-da'],
+pt:['Portugais','PT','Olá|o-la','Obrigado / Obrigada|o-bri-ga-dou / o-bri-ga-da','Por favor|pour fa-vor','Com licença|kõ li-sèn-sa','Sim / Não|sĩ / nãw','Quanto custa?|kouan-tou kous-ta','A conta, por favor|a kõ-ta pour fa-vor','Onde fica o banheiro?|õ-dé fi-ka ou ba-gné-rou','Não entendo|nãw èn-tèn-dou','Fala inglês?|fa-la in-glèch','Socorro!|sou-ko-rou'],
+it:['Italien','IT','Buongiorno|bouon-djor-no','Grazie|gra-tsié','Per favore|pèr fa-vo-ré','Mi scusi|mi skou-zi','Sì / No|si / no','Quanto costa?|kouan-to kos-ta','Il conto, per favore|il kon-to pèr fa-vo-ré','Dov’è il bagno?|do-vè il ba-gno','Non capisco|non ka-pis-ko','Parla inglese?|par-la in-glé-zé','Aiuto!|a-you-to'],
+de:['Allemand','DE','Guten Tag|gou-tèn tak','Danke|dan-ké','Bitte|bi-té','Entschuldigung|ènt-choul-di-goung','Ja / Nein|ya / naïn','Wie viel kostet das?|vi fil kos-tèt das','Die Rechnung, bitte|di rèch-noung, bi-té','Wo ist die Toilette?|vo ist di toï-lè-té','Ich verstehe nicht|ich fèr-chté-é nicht','Sprechen Sie Englisch?|chprè-chen zi èng-lich','Hilfe!|hil-fé'],
+nl:['Néerlandais','NL','Hallo|ha-lo','Dank u wel|dank u vèl','Alstublieft|als-tu-blift','Pardon|par-don','Ja / Nee|ya / né','Hoeveel kost het?|hou-vél kost hèt','De rekening, alstublieft|de ré-ke-ning, als-tu-blift','Waar is het toilet?|var is hèt toï-lèt','Ik begrijp het niet|ik be-khraïp hèt nit','Spreekt u Engels?|sprékt u èng-els','Help!|hèlp'],
+no:['Norvégien','NO','Hei|haï','Takk|tak','Vær så snill|vèr so snil','Unnskyld|unn-chul','Ja / Nei|ya / naï','Hvor mye koster det?|vour mu-é kos-ter dé','Kan jeg få regningen?|kan yaï fo raï-ning-en','Hvor er toalettet?|vour èr tou-a-lèt-te','Jeg forstår ikke|yaï for-stor ik-ké','Snakker du engelsk?|snak-ker du èng-elsk','Hjelp!|yèlp'],
+sv:['Suédois','SE','Hej|héy','Tack|tak','Snälla|snèl-la','Ursäkta|our-shèk-ta','Ja / Nej|ya / néy','Hur mycket kostar det?|hur mu-ké kos-tar dé','Kan jag få notan?|kan ya fo nou-tan','Var är toaletten?|var èr tou-a-lèt-tèn','Jag förstår inte|ya feur-stor in-té','Talar du engelska?|ta-lar du èng-èl-ska','Hjälp!|yèlp'],
+da:['Danois','DK','Hej|haï','Tak|tak','Vær så venlig|vèr so vèn-li','Undskyld|oun-skul','Ja / Nej|ya / naï','Hvad koster det?|va kos-ter dé','Må jeg bede om regningen?|mo yaï bé om raï-ning-en','Hvor er toilettet?|vor èr toï-lèt-tet','Jeg forstår ikke|yaï for-stor ig-gé','Taler du engelsk?|ta-ler dou èng-elsk','Hjælp!|yèlp'],
+fi:['Finnois','FI','Hei|héï','Kiitos|ki-tos','Ole hyvä|o-lé hu-vè','Anteeksi|an-ték-si','Kyllä / Ei|kul-lè / éï','Paljonko tämä maksaa?|pal-yon-ko tè-mè mak-sa','Lasku, kiitos|las-kou, ki-tos','Missä on vessa?|mis-sè on vès-sa','En ymmärrä|èn um-mèr-rè','Puhutko englantia?|pou-hout-ko èn-glan-ti-a','Apua!|a-pou-a'],
+pl:['Polonais','PL','Dzień dobry|djègn do-bri','Dziękuję|djièn-kou-yè','Proszę|pro-chè','Przepraszam|pchè-pra-cham','Tak / Nie|tak / nié','Ile to kosztuje?|i-lé to koch-tou-yé','Poproszę rachunek|po-pro-chè ra-hou-nek','Gdzie jest toaleta?|gdjé yest to-a-lè-ta','Nie rozumiem|nié ro-zou-miem','Czy mówi Pan/Pani po angielsku?|tchi mou-vi pan/pa-ni po an-guièl-skou','Pomocy!|po-mo-tsi'],
+cs:['Tchèque','CZ','Dobrý den|do-bri dèn','Děkuji|dié-kou-yi','Prosím|pro-sim','Promiňte|pro-min-tié','Ano / Ne|a-no / nè','Kolik to stojí?|ko-lik to sto-yi','Zaplatím, prosím|za-pla-tim, pro-sim','Kde je toaleta?|gdè yè to-a-lè-ta','Nerozumím|nè-ro-zou-mim','Mluvíte anglicky?|mlou-vi-tè an-glits-ki','Pomoc!|po-mots'],
+hr:['Croate','HR','Dobar dan|do-bar dan','Hvala|hva-la','Molim|mo-lim','Oprostite|o-pros-ti-té','Da / Ne|da / né','Koliko košta?|ko-li-ko koch-ta','Račun, molim|ra-tchoun, mo-lim','Gdje je WC?|gdié yé vé-tsé','Ne razumijem|né ra-zou-mi-yem','Govorite li engleski?|go-vo-ri-té li èn-glès-ki','Upomoć!|ou-po-motch'],
+el:['Grec','GR','Γεια σας|ya sas','Ευχαριστώ|èf-ha-ris-to','Παρακαλώ|pa-ra-ka-lo','Συγγνώμη|si-gno-mi','Ναι / Όχι|nè / o-hi','Πόσο κάνει;|po-so ka-ni','Τον λογαριασμό, παρακαλώ|ton lo-gar-ya-zmo, pa-ra-ka-lo','Πού είναι η τουαλέτα;|pou i-nè i tou-a-lè-ta','Δεν καταλαβαίνω|dhèn ka-ta-la-vè-no','Μιλάτε αγγλικά;|mi-la-té an-gli-ka','Βοήθεια!|vo-i-thi-a'],
+tr:['Turc','TR','Merhaba|mèr-ha-ba','Teşekkür ederim|té-chék-kur é-dé-rim','Lütfen|lut-fèn','Affedersiniz|af-fé-dèr-si-niz','Evet / Hayır|é-vèt / ha-yeur','Bu ne kadar?|bou né ka-dar','Hesap, lütfen|hé-sap, lut-fèn','Tuvalet nerede?|tou-va-lèt né-ré-dé','Anlamıyorum|an-la-meu-yo-roum','İngilizce biliyor musunuz?|in-gui-liz-djé bi-li-yor mou-sou-nouz','İmdat!|im-dat'],
+ar:['Arabe','EG','مرحبا|mar-ha-ba','شكرا|chou-kran','من فضلك|min fad-lak','لو سمحت|law sa-maht','نعم / لا|na-‘am / la','كم السعر؟|kam as-si‘r','الحساب من فضلك|al-hi-sab min fad-lak','أين الحمام؟|ayn al-ham-mam','لا أفهم|la af-ham','هل تتكلم الإنجليزية؟|hal ta-ta-kal-lam al-in-gli-zi-ya','النجدة!|an-naj-da'],
+ja:['Japonais','JP','こんにちは|kon-ni-tchi-wa','ありがとうございます|a-ri-ga-to go-za-i-mass','お願いします|o-né-gaï chi-mass','すみません|sou-mi-ma-sèn','はい / いいえ|haï / i-é','いくらですか？|i-kou-ra dé-sou-ka','お会計お願いします|o-kaï-ké o-né-gaï chi-mass','トイレはどこですか？|toï-ré wa do-ko dé-sou-ka','わかりません|wa-ka-ri-ma-sèn','英語を話せますか？|éï-go o ha-na-sé-mass-ka','助けて！|ta-sou-ké-té'],
+zh:['Chinois','CN','你好|ni hao','谢谢|sié-sié','请|tsing','不好意思|bou hao yi-se','是 / 不是|che / bou che','多少钱？|dwo-chao tsien','买单|maï-dan','洗手间在哪里？|si-cheou-djien zaï na-li','我听不懂|wo ting bou dong','你会说英语吗？|ni hweï chwo ying-yu ma','救命！|djiou-ming'],
+ko:['Coréen','KR','안녕하세요|an-nyong-ha-sé-yo','감사합니다|kam-sa-ham-ni-da','주세요|djou-sé-yo','실례합니다|chil-lé-ham-ni-da','네 / 아니요|né / a-ni-yo','얼마예요?|ol-ma-yé-yo','계산해 주세요|ké-san-hè djou-sé-yo','화장실이 어디예요?|hwa-djang-chi-ri o-di-yé-yo','이해가 안 돼요|i-hè-ga an dwè-yo','영어 할 줄 아세요?|yong-o hal djoul a-sé-yo','도와주세요!|to-wa-djou-sé-yo'],
+th:['Thaï','TH','สวัสดีครับ / ค่ะ|sa-wat-di khrap / kha','ขอบคุณครับ / ค่ะ|khop-khoun khrap / kha','กรุณา|ka-rou-na','ขอโทษครับ / ค่ะ|kho-thot khrap / kha','ใช่ / ไม่ใช่|tchaï / maï tchaï','เท่าไหร่ครับ / คะ|thao-raï khrap / kha','เก็บเงินด้วยครับ / ค่ะ|kèp ngeun douay khrap / kha','ห้องน้ำอยู่ที่ไหน|hong-nam you thi-naï','ไม่เข้าใจ|maï khao-djaï','พูดภาษาอังกฤษได้ไหม|phout pha-sa ang-krit daï maï','ช่วยด้วย!|tchouay douay'],
+vi:['Vietnamien','VN','Xin chào|sin tchao','Cảm ơn|kam eun','Làm ơn|lam eun','Xin lỗi|sin loï','Vâng / Không|veung / khom','Bao nhiêu tiền?|bao gnieou tièn','Cho tôi tính tiền|tcho toï tinh tièn','Nhà vệ sinh ở đâu?|gna vé sinh eu dô','Tôi không hiểu|toï khom hiéou','Bạn nói tiếng Anh không?|ban noï tiéng an khom','Cứu tôi!|kiou toï'],
+id:['Indonésien','ID','Halo|ha-lo','Terima kasih|té-ri-ma ka-si','Tolong|to-long','Permisi|pèr-mi-si','Ya / Tidak|ya / ti-dak','Berapa harganya?|bé-ra-pa har-ga-gna','Minta bon|min-ta bon','Di mana toilet?|di ma-na toï-lèt','Saya tidak mengerti|sa-ya ti-dak mè-ngèr-ti','Bisa bahasa Inggris?|bi-sa ba-ha-sa ing-gris','Tolong!|to-long']};
+// Langue de chaque pays. Pays francophones : pas de carte. Autres pays : anglais.
+const CC_LANG=(()=>{const m={};('es:ES,MX,AR,CL,CO,PE,CU,DO,CR,GT,HN,NI,PA,SV,UY,PY,BO,EC,VE,PR pt:PT,BR,CV,AO,MZ it:IT,SM,VA de:DE,AT,CH,LI nl:NL,SR,AW,CW,SX '
+ +'no:NO,SJ sv:SE da:DK,GL,FO fi:FI pl:PL cs:CZ hr:HR,BA,ME el:GR,CY tr:TR ar:MA,TN,DZ,EG,JO,AE,SA,QA,OM,KW,BH,LB ja:JP zh:CN,TW ko:KR th:TH vi:VN id:ID '
+ +'fr:FR,MC,LU,BE,HT,SN,CI,ML,BF,NE,TG,BJ,GA,CG,CD,CM,MG,GP,MQ,GF,RE,YT,PM,BL,MF,PF,NC,WF').split(' ').forEach(g=>{const [l,c]=g.split(':');c.split(',').forEach(cc=>m[cc]=l)});return m})();
+const langOf=cc=>cc?(CC_LANG[cc]||'en'):'';
+// Pays du voyage : les villes ajoutées, sinon la monnaie (si un seul pays l'utilise), sinon le nom dans la destination.
+function tripCCs(t){const s=stopsOf(t).map(x=>x.cc).filter(Boolean);if(s.length)return [...new Set(s)];
+ const byCur=Object.keys(CC_CUR).filter(c=>CC_CUR[c]===t.cur);if(t.cur!==t.home&&byCur.length===1)return byCur;
+ const d=String(t.dest||'').toLowerCase();return Object.keys(CC_LANG).concat(Object.keys(CC_CUR)).filter((c,i,a)=>a.indexOf(c)===i&&d.includes(String(ccName(c)).toLowerCase())).slice(0,4)}
+const phrLangs=t=>[...new Set(tripCCs(t).map(langOf).filter(l=>l&&l!=='fr'&&PHR[l]))];
+function phrCard(t){const L=phrLangs(t);if(!L.length)return '';const x=stopFor(t,today()),l0=(x&&langOf(x.cc));const l=PHR[l0]&&l0!=='fr'?l0:L[0];
+ return `<button class="card row lostbtn" data-act="phr" data-v="${l}"><span class="ico" aria-hidden="true" style="font-size:24px">💬</span><span class="grow"><span class="t1">Phrases utiles</span><span class="sub">${ccFlag(PHR[l][1])} ${PHR[l][0]} : bonjour, merci, combien, toilettes…</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`}
+function phrHtml(t,l){const L=[...new Set([...phrLangs(t),l])],P=PHR[l];
+ return `<div class="row" style="gap:8px;flex-wrap:wrap">${L.map(k=>`<button type="button" class="btn sm ${k===l?'pri':''}" data-act="phr" data-v="${k}" aria-pressed="${k===l}">${ccFlag(PHR[k][1])} ${PHR[k][0]}</button>`).join('')}</div>
+<label class="f">Autre langue<select data-phr="1">${Object.keys(PHR).sort((a,b)=>PHR[a][0].localeCompare(PHR[b][0],'fr')).map(k=>`<option value="${k}" ${k===l?'selected':''}>${PHR[k][0]}</option>`).join('')}</select></label>
+<div class="sub">Montre l’écran ou lis la prononciation. Marche sans Internet.</div>
+<div class="stack" style="gap:10px">${PHR_FR.map((fr,i)=>{const [tr,pr]=P[i+2].split('|');return `<div class="card" style="padding:14px 16px"><div class="sub">${esc(fr)}</div><div lang="${l}" style="font-size:22px;font-weight:700;margin:2px 0;overflow-wrap:anywhere">${esc(tr)}</div><div class="sub" style="font-style:italic">« ${esc(pr)} »</div></div>`}).join('')}</div>
+<div class="sub">Traductions de base faites par Escale : elles peuvent contenir de petites erreurs.</div>
+<button type="button" class="btn" data-act="close">Fermer</button>`}
 const wxKey=t=>t.id+'|'+today()+'|'+t.lat+'|'+stopsOf(t).map(x=>x.id+x.start+x.end+x.lat).join(',');
 const wxLoc=(t,d)=>{const x=stopFor(t,d);return x&&typeof x.lat==='number'?{lat:x.lat,lng:x.lng,city:x.title}:typeof t.lat==='number'?{lat:t.lat,lng:t.lng,city:t.dest.split(',')[0]}:null};
 async function loadWx(t){
@@ -655,6 +700,7 @@ function tToday(t){
  else{const tot=spent(t),st=settle(balances(t));
   h+=`<div class="card hero"><div class="sub">Voyage terminé</div><div class="cd">${money(tot,t.home)}</div><div class="sub">dépensés à ${t.people.length} · ${st.length?st.length+' remboursement'+(st.length>1?'s':'')+' à faire':'tout le monde est quitte'}</div></div>
 <button class="btn full dark" data-act="gobal">Voir qui doit quoi</button>`}
+ if(!(d0>t.end))h+=phrCard(t);
  if(!(d0>t.end))h+=`<button class="card row lostbtn" data-act="lost"><span class="ico">${I.bed}</span><span class="grow"><span class="t1">Je suis perdu</span><span class="sub">L’adresse de l’hôtel à montrer au taxi, et le chemin du retour</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`;
  if(nx&&!(d0>t.end))h+=`<div class="card nx"><div class="sub">Prochain rendez-vous · <b style="color:var(--sun)">${esc(untilTxt(nx))}</b></div>
 <div class="row" style="align-items:flex-start;margin-top:6px"><span class="ico${nx.kind==='doc'?'':' s'}">${nx.kind==='doc'?I.plane:I.pin}</span><div class="grow"><div class="t1" style="font-size:17px">${esc(nx.title)}</div>
@@ -952,6 +998,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Supprimer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation (garde-le avec « Sauvegarder mes liens »).</div><button type="button" class="btn pri" data-act="leaveok">Supprimer de mon téléphone</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
+ if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
 <div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
 <button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button><div class="book">${bookHtml(t)}</div><button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
@@ -1088,7 +1135,8 @@ document.addEventListener('input',e=>{if(e.target.id==='conv'){CV.amt=e.target.v
  else if(el.dataset.sg!==undefined&&el.tagName!=='SELECT')x.stops[+el.dataset.sg][el.dataset.sk]=el.value;
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
  const l=$('#left');if(l)l.textContent=leftTxt()});
-document.addEventListener('change',e=>{if(e.target.dataset.file==='import'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importTrip(f);return}
+document.addEventListener('change',e=>{if(e.target.dataset.phr&&V.sheet&&V.sheet.type==='phr'){V.sheet={type:'phr',l:e.target.value};paintSheet();return}
+ if(e.target.dataset.file==='import'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importTrip(f);return}
  if(e.target.dataset.cv){const t=curT();convPair(t);CV[e.target.dataset.cv]=e.target.value;lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render();return}
  const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;
  if(s.type==='org'){if(el.dataset.org!==undefined)s.x.asg[el.dataset.org]=el.value;else if(el.dataset.chk){s.x.all=el.checked;orgRun(curT(),s.x)}const sc=$('#sheet .sheet')?.scrollTop;paintSheet();const sh=$('#sheet .sheet');if(sh&&sc)sh.scrollTop=sc;return}
@@ -1144,6 +1192,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='phr'){V.sheet={type:'phr',l:b.dataset.v};paintSheet()}
  else if(a==='savelinks')saveLinks();
  else if(a==='book')openBook();
  else if(a==='bookprint')printBook(t);
