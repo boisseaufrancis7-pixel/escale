@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='30';
+const APPV='31';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -896,7 +896,7 @@ function leftTxt(){const s=V.sheet;if(!s||s.type!=='exp')return '';const x=s.x,c
  const n=x.split.length;if(!(c>0)||!n)return '';let txt=money(Math.floor(c/n),x.cur)+' par personne';if(x.cur!==t.home)txt+=' (≈ '+money(Math.floor(toHome(t,c,x.cur)/n),t.home)+')';return txt}
 
 /* ---------- Rendu ---------- */
-function render(){if(DRAG.on){DRAG.later=true;return}const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
+function render(){if(DRAG.on){DRAG.later=true;return}refreshSplash();const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
  $('#app').innerHTML=r&&t?trip(t):r&&St.loaded&&(St.missing[r]||St.mode==='local')?`<div class="wrap"><div class="card empty stack" style="align-items:center"><div>Ce voyage n’existe plus.</div><a class="btn" href="#">Retour</a></div></div>`:home();
  if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
 function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus()}}
@@ -1068,7 +1068,33 @@ window.addEventListener('hashchange',()=>{if(handleHash())return;V.tab=null;V.su
 
 window.__escaleOK=true;
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
+/* ---------- Écran d'ouverture : glisser l'avion pour décoller ---------- */
+const FROM_LINK=/[?&]join=|#join-/.test(location.search+location.hash);
+function splashLine(){const d0=today(),ts=St.trips.filter(t=>t.id!=='demo'),city=t=>String(t.dest||t.name).split(',')[0].trim();
+ const now=ts.find(t=>t.start<=d0&&t.end>=d0);if(now)return 'Jour '+(diffDays(now.start,d0)+1)+' à '+city(now)+' : prêt pour aujourd’hui?';
+ const nx=ts.filter(t=>t.start>d0).sort((a,b)=>a.start.localeCompare(b.start))[0];
+ if(nx){const n=diffDays(d0,nx.start);if(n<=90)return 'Prêt pour '+city(nx)+'? Départ '+(n===1?'demain!':'dans '+n+' jours')}
+ return 'Prêt pour ton voyage?'}
+function refreshSplash(){const el=document.getElementById('splashline');if(el)el.textContent=splashLine()}
+function openSplash(){if(FROM_LINK)return;
+ const PL='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" style="transform:rotate(90deg)"><path fill="currentColor" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+ const el=document.createElement('div');el.id='splash';el.setAttribute('role','dialog');el.setAttribute('aria-label','Bienvenue dans Escale');
+ el.innerHTML=`<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+<div class="spin"><div class="sbrand">Escale</div><div class="sline" id="splashline">${esc(splashLine())}</div></div>
+<div class="strack"><span class="shint">Glisse pour décoller</span><button type="button" class="splane" aria-label="Décoller : entrer dans l’appli">${PL}</button></div>`;
+ document.body.appendChild(el);document.documentElement.classList.add('splashing');
+ const tr=el.querySelector('.strack'),pl=el.querySelector('.splane'),hint=el.querySelector('.shint');let st=null,gone=false;
+ const max=()=>tr.clientWidth-pl.offsetWidth-8;
+ const fly=()=>{if(gone)return;gone=true;pl.style.transition='';el.classList.add('takeoff');pl.style.transform='';
+  setTimeout(()=>{el.remove();document.documentElement.classList.remove('splashing')},matchMedia('(prefers-reduced-motion: reduce)').matches?150:900)};
+ pl.addEventListener('pointerdown',e=>{if(gone)return;e.preventDefault();st={x0:e.clientX,dx:0};pl.setPointerCapture(e.pointerId);pl.style.transition='none'});
+ pl.addEventListener('pointermove',e=>{if(!st)return;const dx=Math.max(0,Math.min(max(),e.clientX-st.x0));st.dx=dx;pl.style.transform=`translateX(${dx}px) rotate(${-dx/max()*12}deg)`;hint.style.opacity=String(1-dx/max())});
+ const up=()=>{if(!st)return;const d=st.dx;st=null;pl.style.transition='';if(d>=max()*0.85){pl.style.transform=`translateX(${max()}px)`;fly()}else{pl.style.transform='';hint.style.opacity=''}};
+ pl.addEventListener('pointerup',up);pl.addEventListener('pointercancel',up);
+ pl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();fly()}});
+ setTimeout(()=>{try{pl.focus({preventScroll:true})}catch(_){}},300)}
 handleHash();
+openSplash();
 render();
 if(configured)startFirebase();else startLocal();
 
