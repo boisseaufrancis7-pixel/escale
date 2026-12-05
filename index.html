@@ -266,6 +266,15 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 .st.on svg,.starpick button[aria-pressed=true] svg{fill:#F5A524}
 .pinm.ph,.rp.h{background:#fff!important;color:var(--ink);border-color:var(--ink)}
 .today{background:var(--sun)}
+/* Jours : météo, aujourd'hui */
+.wxpill{display:inline-flex;align-items:center;gap:3px;margin-left:8px;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid #D6EAF7;color:#0A74B4;font-size:12px;font-weight:700;vertical-align:1px}
+.wxpill svg{stroke:#F2A900}
+.today{position:relative}
+.today .pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:1px;animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}80%,100%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
+.dayh>.btn{white-space:nowrap;flex:none}
+.dayh.isnow+.card{border:2px solid var(--sun);box-shadow:0 4px 14px rgba(10,116,180,.15)}
+@media (prefers-reduced-motion: reduce){.today .pulse{animation:none}}
 /* Préparer : valise + coche animée */
 .prephead{display:flex;align-items:center;gap:14px;margin-bottom:6px}
 .prephead h2{margin:0}
@@ -461,7 +470,7 @@ html.splashing,html.splashing body{overflow:hidden}
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="firebase-config.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
