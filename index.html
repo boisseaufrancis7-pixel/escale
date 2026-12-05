@@ -266,6 +266,22 @@ input[type=text],input[type=date],input[type=time],input[type=url],select,textar
 .st.on svg,.starpick button[aria-pressed=true] svg{fill:#F5A524}
 .pinm.ph,.rp.h{background:#fff!important;color:var(--ink);border-color:var(--ink)}
 .today{background:var(--sun)}
+/* Préparer : valise + coche animée */
+.prephead{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.prephead h2{margin:0}
+.prepmsg{display:block;margin-top:2px}
+.bag{flex:none;overflow:visible}
+.bagfill{y:var(--to);animation:bagfill .7s cubic-bezier(.3,.8,.3,1)}
+@keyframes bagfill{from{y:var(--from)}to{y:var(--to)}}
+.bag.full{animation:bagjump .6s .3s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bagjump{40%{transform:translateY(-6px) rotate(-4deg)}70%{transform:translateY(0) rotate(2deg)}}
+.it.pop .chk{animation:chkpop .35s cubic-bezier(.3,1.6,.5,1)}
+.it.pop .chk svg{animation:chkdraw .35s ease-out}
+.it.pop .t1{animation:donefade .45s ease-out}
+@keyframes chkpop{50%{transform:scale(1.18)}}
+@keyframes chkdraw{from{opacity:0;transform:scale(.4) rotate(-20deg)}}
+@keyframes donefade{from{color:var(--ink);text-decoration-color:transparent}}
+@media (prefers-reduced-motion: reduce){.bagfill,.bag.full,.it.pop *{animation:none!important}}
 /* Accueil vivant */
 .hband{position:relative;overflow:hidden;background:linear-gradient(180deg,#CDEBFB 0%,rgba(205,235,251,0) 100%)!important;padding-bottom:18px!important}
 .hband .bin{position:relative;z-index:1}
@@ -445,7 +461,7 @@ html.splashing,html.splashing body{overflow:hidden}
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=33"></script>
-<script src="app.js?v=33"></script>
+<script src="firebase-config.js?v=34"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
