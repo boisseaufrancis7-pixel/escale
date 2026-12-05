@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='31';
+const APPV='32';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -1079,17 +1079,22 @@ function refreshSplash(){const el=document.getElementById('splashline');if(el)el
 function openSplash(){if(FROM_LINK)return;
  const PL='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" style="transform:rotate(90deg)"><path fill="currentColor" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
  const el=document.createElement('div');el.id='splash';el.setAttribute('role','dialog');el.setAttribute('aria-label','Bienvenue dans Escale');
- el.innerHTML=`<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+ const hr=new Date().getHours(),sky=hr>=5&&hr<8?'dawn':hr>=8&&hr<17?'day':hr>=17&&hr<20?'dusk':'night';el.className='sky-'+sky;
+ const stars=sky==='night'?Array.from({length:40},()=>`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*62).toFixed(1)}%;animation-delay:${(Math.random()*3).toFixed(2)}s;transform:scale(${(0.5+Math.random()).toFixed(2)})"></i>`).join(''):'';
+ const FAR='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:rotate(80deg)"><path fill="currentColor" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+ el.innerHTML=`${stars?`<div class="stars">${stars}</div><div class="moon"></div>`:`<div class="sun"><div class="rays"></div></div>`}
+<div class="farplane"><span class="ftrail"></span>${FAR}</div>
+${[1,2,3,4,5].map(n=>`<div class="cloud k${n}"></div>`).join('')}
 <div class="spin"><div class="sbrand">Escale</div><div class="sline" id="splashline">${esc(splashLine())}</div></div>
-<div class="strack"><span class="shint">Glisse pour décoller</span><button type="button" class="splane" aria-label="Décoller : entrer dans l’appli">${PL}</button></div>`;
+<div class="strack"><span class="strail"></span><span class="shint">Glisse pour décoller</span><button type="button" class="splane" aria-label="Décoller : entrer dans l’appli"><span class="bob">${PL}</span></button></div>`;
  document.body.appendChild(el);document.documentElement.classList.add('splashing');
- const tr=el.querySelector('.strack'),pl=el.querySelector('.splane'),hint=el.querySelector('.shint');let st=null,gone=false;
+ const tr=el.querySelector('.strack'),pl=el.querySelector('.splane'),hint=el.querySelector('.shint'),trail=el.querySelector('.strail');let st=null,gone=false;
  const max=()=>tr.clientWidth-pl.offsetWidth-8;
- const fly=()=>{if(gone)return;gone=true;pl.style.transition='';el.classList.add('takeoff');pl.style.transform='';
-  setTimeout(()=>{el.remove();document.documentElement.classList.remove('splashing')},matchMedia('(prefers-reduced-motion: reduce)').matches?150:900)};
+ const fly=()=>{if(gone)return;gone=true;try{navigator.vibrate&&navigator.vibrate([15,40,30,40,60])}catch(_){}pl.style.transition='';el.classList.add('takeoff');pl.style.transform='';
+  setTimeout(()=>{el.remove();document.documentElement.classList.remove('splashing')},matchMedia('(prefers-reduced-motion: reduce)').matches?150:1200)};
  pl.addEventListener('pointerdown',e=>{if(gone)return;e.preventDefault();st={x0:e.clientX,dx:0};pl.setPointerCapture(e.pointerId);pl.style.transition='none'});
- pl.addEventListener('pointermove',e=>{if(!st)return;const dx=Math.max(0,Math.min(max(),e.clientX-st.x0));st.dx=dx;pl.style.transform=`translateX(${dx}px) rotate(${-dx/max()*12}deg)`;hint.style.opacity=String(1-dx/max())});
- const up=()=>{if(!st)return;const d=st.dx;st=null;pl.style.transition='';if(d>=max()*0.85){pl.style.transform=`translateX(${max()}px)`;fly()}else{pl.style.transform='';hint.style.opacity=''}};
+ pl.addEventListener('pointermove',e=>{if(!st)return;const dx=Math.max(0,Math.min(max(),e.clientX-st.x0));st.dx=dx;pl.style.transform=`translateX(${dx}px) rotate(${-dx/max()*12}deg)`;hint.style.opacity=String(1-dx/max());trail.style.width=(dx+20)+'px';el.classList.add('dragging')});
+ const up=()=>{if(!st)return;const d=st.dx;st=null;pl.style.transition='';el.classList.remove('dragging');if(d>=max()*0.85){pl.style.transform=`translateX(${max()}px)`;fly()}else{pl.style.transform='';hint.style.opacity='';trail.style.width=''}};
  pl.addEventListener('pointerup',up);pl.addEventListener('pointercancel',up);
  pl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();fly()}});
  setTimeout(()=>{try{pl.focus({preventScroll:true})}catch(_){}},300)}
