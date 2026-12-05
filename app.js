@@ -160,7 +160,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='32';
+const APPV='33';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -225,11 +225,18 @@ function home(){
  const chev='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
  const mon=x=>D(x).toLocaleDateString('fr-CA',{month:'short'}).replace('.','');
  const bal=t=>{if(!ME[t.id]||!St.items[t.id])return '';const v=balances(t)[ME[t.id]]||0;return v>0?`<span class="pill pos2">On te doit ${money(v,t.home)}</span>`:v<0?`<span class="pill neg2">Tu dois ${money(-v,t.home)}</span>`:`<span class="pill">Tu es quitte</span>`};
- const row=(t,sub,muted)=>`<a class="hrow${muted?' muted':''}" href="#t-${esc(t.id)}"><span class="dblock"><b>${D(t.start).getDate()}</b><span>${esc(mon(t.start))}</span></span>
-<span class="grow"><span class="t1">${esc(t.name)}</span><span class="sub">${sub}</span></span>${chev}</a>`;
+ const PLN='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="transform:rotate(90deg)"><path fill="currentColor" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+ const flag=t=>`<span class="hflag" aria-hidden="true">${curFlag(t.cur||t.home)}</span>`;
+ const prog=(p,lbl)=>`<span class="hprog" role="img" aria-label="${esc(lbl)}"><span class="hline"><i style="width:${p}%"></i></span><b style="left:${p}%">${PLN}</b></span>`;
+ let ri=0;
+ const row=(t,sub,muted)=>{let extra='',stamp='';
+  if(!muted&&t.start>d0){const n=diffDays(d0,t.start),tot=Math.max(n,t.created?Math.ceil((D(t.start)-new Date(t.created))/864e5):60,1);extra=prog(Math.round(Math.min(96,Math.max(4,(1-n/tot)*100))),'Départ dans '+n+' jours')}
+  if(muted)stamp=`<span class="stamp" aria-hidden="true">Voyagé<small>${D(t.end).getFullYear()}</small></span>`;
+  return `<a class="hrow${muted?' muted':''}" href="#t-${esc(t.id)}" style="--i:${ri++}"><span class="dblock"><b>${D(t.start).getDate()}</b><span>${esc(mon(t.start))}</span></span>
+<span class="grow"><span class="t1">${flag(t)}${esc(t.name)}</span><span class="sub">${sub}</span>${extra}</span>${stamp}${chev}</a>`};
  const cur=t=>{const ds=days(t),i=ds.indexOf(d0),nx=St.items[t.id]?nextUp(t):null;
-  return `<a class="nowcard" href="#t-${esc(t.id)}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="t1" style="font-size:18px">${esc(t.name)}</div><div class="sub">${esc(t.dest)}</div></div>${chev}</div>
-<div class="nowday">Jour ${i+1}<span> sur ${ds.length}</span></div>
+  return `<a class="nowcard" href="#t-${esc(t.id)}" style="--i:${ri++}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="t1" style="font-size:18px">${flag(t)}${esc(t.name)}</div><div class="sub">${esc(t.dest)}</div></div>${chev}</div>
+<div class="nowday">Jour ${i+1}<span> sur ${ds.length}</span></div>${prog(ds.length>1?Math.round(i/(ds.length-1)*92+4):50,'Jour '+(i+1)+' sur '+ds.length)}
 ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--sun)">${esc(untilTxt(nx))}</b></span><span class="t1">${nx.time?esc(nx.time)+' · ':''}${esc(nx.title)}</span></div>`:''}
 <div class="row" style="flex-wrap:wrap;gap:6px">${bal(t)}${St.items[t.id]?`<span class="pill">${money(spent(t),t.home)} dépensés</span>`:''}</div></a>`};
  const demo=`<a class="hrow democard2" href="#t-demo"><span class="ico s">${I.pin}</span><span class="grow"><span class="t1">Voir un voyage exemple</span><span class="sub">Lisbonne entre amis · sans compte</span></span>${chev}</a>`;
@@ -243,8 +250,12 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
   if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
   if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
   body+=`<button class="btn full" data-act="savelinks">Sauvegarder mes liens</button><button class="btn full" data-act="joinform">Rejoindre ou récupérer avec un lien</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label><div class="hsec">Découvrir</div>${demo}`}
- return `<div class="band"><div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
-<div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
+ const hr=new Date().getHours(),night=hr<6||hr>=20,dusk=hr>=17&&hr<20;
+ const meName=(()=>{for(const t of St.trips){const p=ME[t.id]&&t.people.find(x=>x.id===ME[t.id]);if(p&&p.name)return p.name}return ''})();
+ const hello=(hr>=5&&hr<12?'Bon matin':hr>=12&&hr<18?'Bon après-midi':'Bonsoir')+(meName?', '+meName:'');
+ const sky=`<div class="hsky${night?' night':dusk?' dusk':''}" aria-hidden="true">${night?'<span class="hmoon"></span><span class="hstar s1"></span><span class="hstar s2"></span><span class="hstar s3"></span>':'<span class="hsun"></span>'}<span class="hcloud q1"></span><span class="hcloud q2"></span><span class="hcloud q3"></span><span class="hfar"><span class="ftr"></span>${PLN}</span></div>`;
+ return `<div class="band hband">${sky}<div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
+<div class="hhello">${esc(hello)}</div><div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
 <div class="wrap stack">${notes()}
 ${St.loaded&&!linksSaved()?`<div class="note stack"><div><b>Sauvegarde tes liens</b> : si tu changes de téléphone, ils te permettront de retrouver tous tes voyages.</div><button class="btn pri" data-act="savelinks">Sauvegarder mes liens</button></div>`:''}
