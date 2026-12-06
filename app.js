@@ -195,7 +195,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='42';
+const APPV='43';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -904,6 +904,36 @@ async function addPhotos(files){const s=V.sheet;if(!s||s.type!=='vlog')return;co
  s.busy=true;s.err='';paintSheet();
  for(const f of list){try{const r=await shrink(f);if(r)x.newPhotos.push({id:uid(),...r})}catch(e){s.err='Une photo n’a pas pu être lue (format non pris en charge).'}}
  s.busy=false;if(V.sheet===s)paintSheet()}
+/* ---------- Aide : « Comment ça marche » pour chaque onglet ----------
+   Chaque bloc : [titre, [phrases…]]. */
+const HELP={
+prep:['Préparer : avant le départ','Tout ce qu’il faut régler avant de partir, au même endroit pour tout le groupe.',[
+ ['À faire avant de partir',['Ta liste de choses à ne pas oublier : passeport, assurance, adaptateur…','Touche « Ajouter la liste de base » pour partir d’une liste toute prête, ou écris tes propres éléments avec « Ajouter ».','Coche un élément quand c’est fait. La liste est partagée : tout le groupe voit ce qui est réglé.']],
+ ['Réservations',['Garde tes vols, ton hébergement, ta location d’auto et tes numéros de confirmation : tout sera sous la main à l’aéroport.','Mets l’adresse de ton hôtel : la Carte partira de là, et « Je suis perdu » pourra la montrer au taxi, même sans réseau.']],
+ ['Astuces',['Pour changer l’ordre, maintiens la poignée ⋮⋮ et glisse.','Pour supprimer, balaie l’élément vers la gauche.']]]],
+plan:['Jours : le programme','Le programme du voyage, jour par jour, partagé avec tout le groupe.',[
+ ['Ajouter une activité',['Touche le bouton bleu en bas, ou « + Ajouter » à côté d’un jour.','Tu peux indiquer l’heure, la durée, le lieu, un coût prévu et une note. Le lieu sert à placer l’activité sur la carte et à calculer les trajets.']],
+ ['Choisir le jour : 3 façons',['« Sans date (auto) », choisi d’avance avec le bouton bleu : l’appli place l’activité elle-même, au meilleur jour et à la meilleure heure, selon le quartier, ton temps libre et les heures de fermeture. Elle peut encore la déplacer plus tard pour optimiser tes journées.','Un jour précis : l’activité reste fixée à ce jour. Choisis-le si tu veux être sûr qu’elle ne bouge pas.','« Garder en idée » : elle attend dans « Idées » sans être placée. Plus tard, « Organiser mes jours » te propose une répartition de toutes tes idées, que tu acceptes ou non.']],
+ ['Astuces',['Coche une activité quand c’est fait.','Maintiens la poignée ⋮⋮ pour changer l’ordre. Balaie vers la gauche pour supprimer.','« Introuvable sur la carte » : touche l’activité et corrige l’adresse.']]]],
+today:['Aujourd’hui : ta journée','L’essentiel du jour, sur un seul écran.',[
+ ['Avant le départ',['Le compte à rebours et ce qu’il reste à préparer.']],
+ ['Pendant le voyage',['Le programme du jour et ton prochain rendez-vous.','L’itinéraire du jour, la météo de la ville où tu es, et ce que le groupe a dépensé aujourd’hui.','Qui doit quoi, en un coup d’œil.']],
+ ['Les outils',['« J’ai payé quelque chose » : ajoute une dépense en quelques secondes.','« Phrases utiles » : bonjour, merci, combien… dans la langue du pays du jour, avec la prononciation.','« Je suis perdu » : l’adresse de ton hôtel en gros, à montrer au taxi, et le chemin du retour.']]]],
+map:['Carte : les trajets','Voir où sont tes activités et combien de temps il faut pour s’y rendre.',[
+ ['Comment l’utiliser',['Choisis un jour en haut : la carte montre ses activités, numérotées dans l’ordre du programme.','Choisis comment tu te déplaces : À pied, Transport, Auto ou Vélo.','Tu vois le temps entre chaque arrêt et le total de la journée.']],
+ ['Bon à savoir',['Le trajet part de ton hébergement : ajoute-le dans Préparer › Réservations.','« Ouvrir tout le trajet dans Google Maps » te guide pas à pas.','Les temps sont des estimations : en transport en commun, l’attente est comprise; en auto, une marge est ajoutée pour le trafic.']]]],
+money:['Argent : les dépenses du groupe','Fini les calculs : l’appli sait qui a payé quoi et qui doit combien.',[
+ ['Ajouter une dépense',['Indique le montant, la monnaie, qui a payé et entre qui on partage : à parts égales ou avec des montants différents.','La monnaie du pays du jour est choisie d’avance. Tout est converti dans ta monnaie avec le taux du jour, et ce taux reste attaché à la dépense.']],
+ ['Les quatre sections',['Budget : ce que vous avez dépensé au total, par personne, par jour et par catégorie, et ce qu’il reste sur votre budget (à fixer dans les réglages du voyage).','Dépenses : la liste de tout ce qui a été payé. Touche une dépense pour la modifier.','Convertir : une calculatrice de monnaie.','Soldes : qui doit combien à qui. « Pour tout régler » propose le moins de remboursements possible.']],
+ ['Rembourser',['Quand quelqu’un rembourse, touche « C’est payé » : les soldes se mettent à jour pour tout le monde.','« Copier le bilan » te permet de l’envoyer dans la conversation du groupe.']]]],
+vlog:['Vlog : vos souvenirs','Le journal du voyage, que tout le groupe remplit ensemble.',[
+ ['Ajouter un souvenir',['Jusqu’à 10 photos, quelques mots, une note sur 5 et des liens vers vos vidéos (YouTube, TikTok, Instagram…).','Tout le groupe voit les souvenirs des autres.','Les photos sont réduites automatiquement pour que l’appli reste rapide.']],
+ ['Le livret souvenir',['À la fin, « Créer le livret souvenir » fait un joli PDF avec vos photos, vos notes et vos activités, jour par jour.','Tu peux le garder, le partager ou l’imprimer.']]]]};
+const TABN={prep:'Préparer',plan:'Jours',today:'Aujourd’hui',map:'Carte',money:'Argent',vlog:'Vlog'};
+function helpHtml(k){const [h,intro,sec]=HELP[k];
+ return `<p style="margin:0;font-size:17px">${esc(intro)}</p>
+${sec.map(([t,L])=>`<div class="card stack" style="padding:14px 16px;gap:8px"><h3 style="margin:0;font-size:17px">${esc(t)}</h3><ul style="margin:0;padding-left:20px;display:grid;gap:6px">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+<button type="button" class="btn pri" data-act="close">J’ai compris</button>`}
 const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
  plan:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
  map:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
@@ -917,7 +947,7 @@ function trip(t){if(t.id!=='demo')setTimeout(()=>retryMissing(t),1500);tripCurs(
  const body={today:tToday,plan:tPlan,map:tMap,money:tMoney,vlog:tVlog,prep:tPrep}[V.tab](t);
  const fab={today:today()<=t.end?['newexp','J’ai payé quelque chose']:null,plan:['newact','Ajouter une activité'],money:['newexp','Ajouter une dépense'],vlog:items(t,'vlog').length?['newvlog','Ajouter un souvenir']:null}[V.tab];
  const b=balances(t),mine=ME[t.id]?b[ME[t.id]]||0:null;
- return `<div class="band hband tband">${skyHtml()}<div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
+ return `<div class="band hband tband">${skyHtml()}<div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="help" data-v="${V.tab}" aria-label="Comment fonctionne l’onglet ${esc(TABN[V.tab])}" style="width:44px;padding:0;font:700 20px/1 Georgia,serif;font-style:italic">i</button><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
 <h1>${esc(t.name)}</h1><p class="tag">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))} · ${t.people.length} voyageur${t.people.length>1?'s':''}</p>
 <div class="status">${esc(status(t))}${mine!==null&&St.items[t.id]?' · '+(mine>0?'tu récupères '+money(mine,t.home):mine<0?'tu dois '+money(-mine,t.home):'tu es quitte'):''}</div></div></div>
 <div class="wrap stack">${t.id==='demo'?demoBar():notes()}
@@ -998,6 +1028,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='me')return wrap('Ton prénom',`<label class="f">Prénom<input type="text" id="mename" maxlength="40"></label>${err}<button class="btn pri" type="submit">Rejoindre le voyage</button>${cancel}`);
  if(s.type==='leave')return wrap('Supprimer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation (garde-le avec « Sauvegarder mes liens »).</div><button type="button" class="btn pri" data-act="leaveok">Supprimer de mon téléphone</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
+ if(s.type==='help')return wrap(HELP[s.k][0],helpHtml(s.k));
  if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
 <div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
@@ -1192,6 +1223,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='help'){V.sheet={type:'help',k:b.dataset.v};paintSheet()}
  else if(a==='phr'){V.sheet={type:'phr',l:b.dataset.v};paintSheet()}
  else if(a==='savelinks')saveLinks();
  else if(a==='book')openBook();
