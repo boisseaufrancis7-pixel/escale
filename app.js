@@ -195,7 +195,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='43';
+const APPV='44';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -293,7 +293,7 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
  const meName=(()=>{for(const t of St.trips){const p=ME[t.id]&&t.people.find(x=>x.id===ME[t.id]);if(p&&p.name)return p.name}return ''})();
  const hello=(hr>=5&&hr<12?'Bon matin':hr>=12&&hr<18?'Bon après-midi':'Bonsoir')+(meName?', '+meName:'');
  const sky=skyHtml();
- return `<div class="band hband">${sky}<div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</div>
+ return `<div class="band hband">${sky}<div class="bin"><div class="row" style="justify-content:space-between"><div class="brand">Escale</div><span class="row" style="gap:8px"><button class="btn onband" data-act="help" data-v="home" aria-label="Comment fonctionne Escale" style="width:44px;padding:0;font:700 20px/1 Georgia,serif;font-style:italic">i</button>${ts.length?`<button class="btn onband" data-act="newtrip" aria-label="Nouveau voyage" style="width:44px;padding:0;font-size:24px;font-weight:400">+</button>`:''}</span></div>
 <div class="hhello">${esc(hello)}</div><div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
 <div class="wrap stack">${notes()}
@@ -929,6 +929,11 @@ money:['Argent : les dépenses du groupe','Fini les calculs : l’appli sait qui
 vlog:['Vlog : vos souvenirs','Le journal du voyage, que tout le groupe remplit ensemble.',[
  ['Ajouter un souvenir',['Jusqu’à 10 photos, quelques mots, une note sur 5 et des liens vers vos vidéos (YouTube, TikTok, Instagram…).','Tout le groupe voit les souvenirs des autres.','Les photos sont réduites automatiquement pour que l’appli reste rapide.']],
  ['Le livret souvenir',['À la fin, « Créer le livret souvenir » fait un joli PDF avec vos photos, vos notes et vos activités, jour par jour.','Tu peux le garder, le partager ou l’imprimer.']]]]};
+HELP.home=['Escale : comment ça marche','Organise un voyage de groupe : le programme, la carte, les réservations et les dépenses, partagés entre amis.',[
+ ['Commencer',['Créer un voyage : nom, destination, dates et voyageurs. Si tu visites plusieurs pays, ajoute les villes dans les réglages du voyage.','Voir un voyage exemple : pour tout essayer sans rien enregistrer.']],
+ ['Voyager à plusieurs',['Inviter ton groupe : dans un voyage, « Inviter » te donne un lien à envoyer dans la conversation du groupe. Personne n’a de compte à créer.','Rejoindre : touche le lien reçu, ou colle-le dans « Rejoindre ou récupérer avec un lien ».']],
+ ['Ne rien perdre',['Sauvegarder mes liens : garde un message avec les liens de tous tes voyages, pour les retrouver si tu changes de téléphone.','Importer une sauvegarde : remet un voyage enregistré dans un fichier.']],
+ ['Dans un voyage',['Le bouton i en haut explique l’onglet où tu te trouves.']]]];
 const TABN={prep:'Préparer',plan:'Jours',today:'Aujourd’hui',map:'Carte',money:'Argent',vlog:'Vlog'};
 function helpHtml(k){const [h,intro,sec]=HELP[k];
  return `<p style="margin:0;font-size:17px">${esc(intro)}</p>
@@ -1068,7 +1073,7 @@ function render(){if(DRAG.on){DRAG.later=true;return}refreshSplash();const r=rou
  // Animations d'entrée seulement quand on change d'écran (pas à chaque mise à jour des données).
  {const k=(r||'home')+'|'+(t?V.tab||'':''),A=$('#app');if(k!==V.animKey){V.animKey=k;A.classList.add('anim');clearTimeout(V.animT);V.animT=setTimeout(()=>A.classList.remove('anim'),1200)}}
  if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
-function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus()}}
+function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus(V.sheet.type==='help'?{preventScroll:true}:undefined)}}
 let tt;function toast(msg,undo){V.toast={msg,undo};paintToast();clearTimeout(tt);tt=setTimeout(()=>{V.toast=null;paintToast()},6000)}
 function paintToast(){$('#toast').innerHTML=V.toast?`<div class="toast"><span>${esc(V.toast.msg)}</span>${V.toast.undo?'<button data-act="undo">Annuler</button>':''}</div>`:''}
 const fmtIn=c=>(c/100).toFixed(2).replace('.',',');
