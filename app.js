@@ -195,7 +195,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='44';
+const APPV='45';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -299,7 +299,7 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
 <div class="wrap stack">${notes()}
 ${St.loaded&&!linksSaved()?`<div class="note stack"><div><b>Sauvegarde tes liens</b> : si tu changes de téléphone, ils te permettront de retrouver tous tes voyages.</div><button class="btn pri" data-act="savelinks">Sauvegarder mes liens</button></div>`:''}
 ${Object.keys(St.missing).filter(id=>mine.includes(id)).map(id=>`<div class="card row"><div class="grow sub">Un voyage a été supprimé par un des voyageurs.</div><button class="btn sm" data-act="forget" data-id="${esc(id)}">Retirer</button></div>`).join('')}
-${body}
+${installCard()}${body}
 <p class="foot">${esc(modeLine())}</p></div>
 ${ts.length?`<div class="fab" style="bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))"><button class="btn" data-act="newtrip">+ Nouveau voyage</button></div>`:''}`}
 
@@ -933,7 +933,22 @@ HELP.home=['Escale : comment ça marche','Organise un voyage de groupe : le prog
  ['Commencer',['Créer un voyage : nom, destination, dates et voyageurs. Si tu visites plusieurs pays, ajoute les villes dans les réglages du voyage.','Voir un voyage exemple : pour tout essayer sans rien enregistrer.']],
  ['Voyager à plusieurs',['Inviter ton groupe : dans un voyage, « Inviter » te donne un lien à envoyer dans la conversation du groupe. Personne n’a de compte à créer.','Rejoindre : touche le lien reçu, ou colle-le dans « Rejoindre ou récupérer avec un lien ».']],
  ['Ne rien perdre',['Sauvegarder mes liens : garde un message avec les liens de tous tes voyages, pour les retrouver si tu changes de téléphone.','Importer une sauvegarde : remet un voyage enregistré dans un fichier.']],
+ ['Installer Escale sur ton téléphone',['Android (Chrome) : touche « Installer Escale » sur l’accueil. Sinon, touche les ⋮ en haut à droite de Chrome, puis « Ajouter à l’écran d’accueil », puis « Installer ».','iPhone (Safari) : touche le bouton Partager (le carré avec la flèche), puis « Sur l’écran d’accueil », puis « Ajouter ».','Ensuite, ouvre Escale avec son icône : elle s’ouvre en plein écran, comme une vraie app.']],
  ['Dans un voyage',['Le bouton i en haut explique l’onglet où tu te trouves.']]]];
+/* ---------- Installer l'app sur le téléphone ---------- */
+let INST=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e;if(!V.sheet)render()});
+addEventListener('appinstalled',()=>{INST=null;render()});
+const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instLater=()=>{try{return +localStorage.getItem('escale-inst-later')>Date.now()}catch(e){return false}};
+const canInstall=()=>!isApp()&&(INST||isIOS());
+function installCard(){if(!canInstall()||instLater())return '';
+ return `<div class="note stack"><div><b>Installe Escale sur ton téléphone</b> : une icône sur ton écran d’accueil, et l’app s’ouvre en plein écran.</div><div class="row" style="gap:8px"><button class="btn pri grow" data-act="install">Installer Escale</button><button class="btn" data-act="instlater">Plus tard</button></div></div>`}
+const installHtml=()=>`<ol style="margin:0;padding-left:22px;display:grid;gap:10px;font-size:17px"><li>Dans <b>Safari</b>, touche le bouton <b>Partager</b> (le carré avec la flèche vers le haut), en bas ou en haut de l’écran.</li><li>Fais défiler et touche <b>« Sur l’écran d’accueil »</b>.</li><li>Touche <b>« Ajouter »</b>.</li></ol>
+<div class="sub">Ensuite, ouvre Escale avec sa nouvelle icône : elle s’ouvre en plein écran, comme une vraie app.</div>
+<button type="button" class="btn pri" data-act="close">J’ai compris</button>`;
+
 const TABN={prep:'Préparer',plan:'Jours',today:'Aujourd’hui',map:'Carte',money:'Argent',vlog:'Vlog'};
 function helpHtml(k){const [h,intro,sec]=HELP[k];
  return `<p style="margin:0;font-size:17px">${esc(intro)}</p>
@@ -1034,6 +1049,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='leave')return wrap('Supprimer de ton téléphone?',`<div class="sub">Le voyage reste intact pour les autres. Tu pourras le retrouver avec le lien d’invitation (garde-le avec « Sauvegarder mes liens »).</div><button type="button" class="btn pri" data-act="leaveok">Supprimer de mon téléphone</button>${cancel}`);
  if(s.type==='lost')return lostHtml(t);
  if(s.type==='help')return wrap(HELP[s.k][0],helpHtml(s.k));
+ if(s.type==='install')return wrap('Installer Escale sur ton iPhone',installHtml());
  if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
 <div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
@@ -1228,6 +1244,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const ph=(full.photos||[]).map(pid=>(St.items[t.id]||[]).find(i=>i.id===pid)).filter(Boolean),copies=[full,...ph].map(o=>JSON.parse(JSON.stringify(o)));
   ph.forEach(p=>Save.del(t.id,p.id));Save.del(t.id,vid);toast('Souvenir supprimé.',()=>copies.slice(1).concat(copies[0]).forEach(c=>Save.item(t.id,c)))}
  else if(a==='lost')openLost();
+ else if(a==='install'){if(INST){const e=INST;e.prompt();e.userChoice.then(()=>{INST=null;render()}).catch(()=>{})}else{V.sheet={type:'install'};paintSheet()}}
+ else if(a==='instlater'){try{localStorage.setItem('escale-inst-later',Date.now()+30*864e5)}catch(e){}render()}
  else if(a==='help'){V.sheet={type:'help',k:b.dataset.v};paintSheet()}
  else if(a==='phr'){V.sheet={type:'phr',l:b.dataset.v};paintSheet()}
  else if(a==='savelinks')saveLinks();
