@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Liens d'invitation : https://boisseaufrancis7-pixel.github.io/invite/?join=… ouvrent l'app -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="boisseaufrancis7-pixel.github.io" android:pathPrefix="/invite" />
+            </intent-filter>
+
         </activity>
 
         <provider

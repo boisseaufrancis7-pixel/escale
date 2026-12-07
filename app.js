@@ -79,7 +79,9 @@ const Save={
  item:(tid,it)=>{if(tid==='demo'){const l=St.items.demo||[],i=l.findIndex(x=>x.id===it.id),c=clean(it);if(i>=0)l[i]=c;else l.push(c);St.items.demo=l.slice();return render()}const {id,...b}=clean(it);if(St.mode==='local'){(loc.items[tid]=loc.items[tid]||{})[id]={...b,id};return saveLoc()}W(F.setDoc(F.doc(F.db,'trips',tid,'items',id),b))},
  del:(tid,id)=>{if(tid==='demo'){St.items.demo=(St.items.demo||[]).filter(x=>x.id!==id);return render()}if(St.mode==='local'){if(loc.items[tid])delete loc.items[tid][id];return saveLoc()}W(F.deleteDoc(F.doc(F.db,'trips',tid,'items',id)))},
 };
-const inviteLink=t=>location.origin+location.pathname+'?join='+t.id;
+// Dans l'app, le lien d'invitation pointe vers la page « invite » : Android l'ouvre dans Escale (App Links).
+const INVITE_BASE='https://boisseaufrancis7-pixel.github.io/invite/';
+const inviteLink=t=>(NATIVE?INVITE_BASE:location.origin+location.pathname)+'?join='+t.id;
 // Navigateur intégré (Messenger, Facebook, Instagram…) : sa mémoire est séparée de l'appli Escale.
 const inApp=!NATIVE&&/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Snapchat|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
 const isAndroid=/Android/i.test(navigator.userAgent);
@@ -1323,6 +1325,11 @@ ${[1,2,3,4,5].map(n=>`<div class="cloud k${n}"></div>`).join('')}
  setTimeout(()=>{try{pl.focus({preventScroll:true})}catch(_){}},300)}
 (function(){const b=document.createElement('div');b.id='bgsky';b.setAttribute('aria-hidden','true');b.innerHTML='<span class="bgc g1"></span><span class="bgc g2"></span><span class="bgc g3"></span>';document.body.prepend(b)})();
 handleHash();
+/* Dans l'app : ouvrir le voyage quand on touche un lien d'invitation (au démarrage ou app déjà ouverte) */
+function openJoinUrl(url){const m=String(url||'').match(/join[-=]([a-z0-9]{16,})/i);if(!m)return;const id=m[1];
+ const sp=document.getElementById('splash');if(sp){sp.remove();document.documentElement.classList.remove('splashing')}
+ V.sheet=null;paintSheet();joinTrip(id);if(location.hash==='#t-'+id)render();else location.hash='t-'+id}
+if(NATIVE){try{const CA=window.Capacitor.registerPlugin('App');CA.addListener('appUrlOpen',e=>openJoinUrl(e&&e.url));CA.getLaunchUrl().then(r=>{if(r&&r.url)openJoinUrl(r.url)}).catch(()=>{})}catch(e){}}
 openSplash();
 render();
 if(configured)startFirebase();else startLocal();
