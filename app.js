@@ -470,8 +470,10 @@ async function fetchRoute(st,mode,key){routeBusy[key]=1;let out=null;
 function getRoute(st,mode){if(st.length<2)return null;const key=routeKey(st,mode);if(routeCache[key])return routeCache[key];
  if(mode==='transit'){approx[key]=approx[key]||{approx:true,at:Date.now(),legs:st.slice(1).map((x,i)=>estTravel(st[i],x,'transit')),geo:st.map(x=>[x.lat,x.lng])};return approx[key]}
  const ap=approx[key];if(ap&&Date.now()-ap.at<60000)return ap;if(!routeBusy[key])fetchRoute(st,mode,key);return ap||'loading'}
-const legLink=(a,b,mode)=>'https://www.google.com/maps/dir/?api=1&origin='+a.lat+','+a.lng+'&destination='+b.lat+','+b.lng+'&travelmode='+MODES[mode][1];
-function fullLink(st,mode){const c=x=>x.lat+','+x.lng;let u='https://www.google.com/maps/dir/?api=1&origin='+c(st[0])+'&destination='+c(st[st.length-1])+'&travelmode='+MODES[mode][1];const mid=st.slice(1,-1).slice(0,9);if(mid.length)u+='&waypoints='+mid.map(c).join('%7C');return u}
+// Pour Google Maps : l'adresse écrite si elle contient un numéro (adresse précise), sinon le point GPS.
+const gpt=x=>x.sub&&/\d/.test(x.sub)?encodeURIComponent(String(x.sub).trim()):x.lat+','+x.lng;
+const legLink=(a,b,mode)=>'https://www.google.com/maps/dir/?api=1&origin='+gpt(a)+'&destination='+gpt(b)+'&travelmode='+MODES[mode][1];
+function fullLink(st,mode){const c=gpt;let u='https://www.google.com/maps/dir/?api=1&origin='+c(st[0])+'&destination='+c(st[st.length-1])+'&travelmode='+MODES[mode][1];const mid=st.slice(1,-1).slice(0,9);if(mid.length)u+='&waypoints='+mid.map(c).join('%7C');return u}
 function pickMapDay(t){const ds=days(t);if(V.mapDay&&ds.includes(V.mapDay))return V.mapDay;
  return V.mapDay=ds.includes(today())?today():(ds.find(d=>items(t,'act').some(a=>a.day===d&&a.place))||ds[0])}
 function tMap(t){
