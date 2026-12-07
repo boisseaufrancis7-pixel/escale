@@ -1,6 +1,8 @@
 // Escale — appli de voyage de groupe. Données partagées via Firebase; mode essai local sans configuration.
 {
 
+// Vrai si Escale tourne dans l'app Android (Capacitor), et non dans Chrome.
+const NATIVE=(()=>{try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){return false}})();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ISO='AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW'.split(' ');
@@ -79,7 +81,7 @@ const Save={
 };
 const inviteLink=t=>location.origin+location.pathname+'?join='+t.id;
 // Navigateur intégré (Messenger, Facebook, Instagram…) : sa mémoire est séparée de l'appli Escale.
-const inApp=/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Snapchat|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
+const inApp=!NATIVE&&/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Snapchat|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
 const isAndroid=/Android/i.test(navigator.userAgent);
 const chromeLink=tid=>'intent://'+location.host+location.pathname+(tid&&tid!=='demo'?'?join='+tid:'')+'#Intent;scheme=https;package=com.android.chrome;end';
 const joinId=v=>{v=String(v||'').trim();const m=v.match(/join[-=]([a-z0-9]{16,})/i)||v.match(/#t-([a-z0-9]{16,})/i)||v.match(/^([a-z0-9]{16,})$/i);return m?m[1]:''};
@@ -196,7 +198,7 @@ const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
 const APPV='45';
-const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
+const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV+(NATIVE?' · app de test':'');
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
 
@@ -939,7 +941,7 @@ HELP.home=['Escale : comment ça marche','Organise un voyage de groupe : le prog
 let INST=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e;if(!V.sheet)render()});
 addEventListener('appinstalled',()=>{INST=null;render()});
-const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const isApp=()=>{if(NATIVE)return true;try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const instLater=()=>{try{return +localStorage.getItem('escale-inst-later')>Date.now()}catch(e){return false}};
 const canInstall=()=>!isApp()&&(INST||isIOS());
@@ -1286,7 +1288,7 @@ window.addEventListener('online',()=>{St.offline=false;render()});window.addEven
 window.addEventListener('hashchange',()=>{if(handleHash())return;V.tab=null;V.sub='list';V.mapDay=null;V.sheet=null;paintSheet();render();scrollTo(0,0)});
 
 window.__escaleOK=true;
-if('serviceWorker' in navigator&&location.protocol==='https:'){const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
+if(!NATIVE&&'serviceWorker' in navigator&&location.protocol==='https:'){const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 /* ---------- Écran d'ouverture : glisser l'avion pour décoller ---------- */
 const FROM_LINK=/[?&]join=|#join-/.test(location.search+location.hash);
 function splashLine(){const d0=today(),ts=St.trips.filter(t=>t.id!=='demo'),city=t=>String(t.dest||t.name).split(',')[0].trim();

@@ -1,0 +1,55 @@
+# « Usine » de l'app Android de test.
+# À chaque changement sur la branche app, GitHub fabrique Escale-test.apk
+# et le met dans la page Releases (« Escale – app de test »). La branche main et le site ne sont pas touchés.
+name: App Android (test)
+
+on:
+  push:
+    branches: [app]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Préparer les fichiers d'Escale
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Fabriquer l'app Android
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Escale-test.apk
+
+      - name: Publier l'app de test (page Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete app-test --yes --cleanup-tag || true
+          gh release create app-test Escale-test.apk \
+            --target "${GITHUB_SHA}" --prerelease \
+            --title "Escale – app de test (fabrication ${GITHUB_RUN_NUMBER})" \
+            --notes "Version de TEST d'Escale pour Android. Elle utilise le Firebase de test (escale-dev), pas les vrais voyages. Télécharge Escale-test.apk sur ton téléphone Android et ouvre-le pour l'installer."

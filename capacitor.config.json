@@ -1,0 +1,8 @@
+{
+  "appId": "app.escale.voyage",
+  "appName": "Escale (test)",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#F4F4F4"
+  }
+}

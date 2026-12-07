@@ -1,0 +1,14 @@
+{
+  "name": "escale",
+  "private": true,
+  "description": "Escale — app de voyage en groupe (version app Android avec Capacitor)",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.8",
+    "@capacitor/cli": "8.3.8",
+    "@capacitor/core": "8.3.8"
+  }
+}

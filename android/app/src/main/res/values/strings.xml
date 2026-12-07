@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Escale (test)</string>
+    <string name="title_activity_main">Escale (test)</string>
+    <string name="package_name">app.escale.voyage</string>
+    <string name="custom_url_scheme">app.escale.voyage</string>
+</resources>
