@@ -32,6 +32,15 @@ service cloud.firestore {
       }
     }
 
+    // Compte Google (app) : chacun lit et écrit seulement SA liste de voyages.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['trips', 'me', 't'])
+        && request.resource.data.trips is list && request.resource.data.trips.size() <= 300
+        && request.resource.data.me is map && request.resource.data.me.size() <= 300;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

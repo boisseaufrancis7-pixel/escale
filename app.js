@@ -33,7 +33,7 @@ const CATS=[['food','Nourriture'],['lodge','Hébergement'],['transport','Transpo
 const catName=c=>(CATS.find(x=>x[0]===c)||CATS[5])[1];
 const LKEY='escale-v1';
 const ME=(()=>{try{return JSON.parse(localStorage.getItem('escale-moi'))||{}}catch(e){return {}}})();
-const saveMe=()=>{try{localStorage.setItem('escale-moi',JSON.stringify(ME))}catch(e){}};
+const saveMe=()=>{try{localStorage.setItem('escale-moi',JSON.stringify(ME))}catch(e){}acctPush()};
 
 /* ---------- Stockage : Firebase (partagé) ou cet appareil (mode essai) ---------- */
 const FB_VER='10.12.2';
@@ -44,7 +44,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const secretId=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')+'xx'};
 let mine=lsGet('escale-voyages',[]);
-const addMine=id=>{if(!mine.includes(id)){mine.unshift(id);lsSet('escale-voyages',mine)}};
+const addMine=id=>{if(!mine.includes(id)){mine.unshift(id);lsSet('escale-voyages',mine);acctPush()}};
 const St={mode:'wait',trips:[],items:{},missing:{},loaded:false,ro:false,slow:false,err:'',offline:!navigator.onLine};
 const tripMap={};
 const refreshTrips=()=>{St.trips=mine.map(id=>tripMap[id]).filter(Boolean)};
@@ -61,13 +61,48 @@ async function startFirebase(){
   const app=appM.initializeApp(CFG);let fdb;
   try{fdb=fsM.initializeFirestore(app,{localCache:fsM.persistentLocalCache({tabManager:fsM.persistentMultipleTabManager()})})}catch(e){fdb=fsM.getFirestore(app)}
   const auth=authM.getAuth(app);await auth.authStateReady();if(!auth.currentUser)await authM.signInAnonymously(auth);
-  F={db:fdb,...fsM};St.mode='fb';St.loaded=true;mine.forEach(watch);render()
+  F={db:fdb,...fsM,auth,authM};St.mode='fb';St.loaded=true;mine.forEach(watch);render();if(isGoogle())acctSync()
  }catch(e){St.mode='fb';St.loaded=true;St.err=errMsg(e);render()}}
 function watch(tid){if(tid==='demo'||St.mode!=='fb'||!F||subs[tid])return;
  subs[tid]=[F.onSnapshot(F.doc(F.db,'trips',tid),s=>{if(s.exists()){tripMap[tid]={...s.data(),id:tid};delete St.missing[tid]}else if(!s.metadata.fromCache){delete tripMap[tid];St.missing[tid]=1}refreshTrips();render()},e=>{St.err=errMsg(e);render()}),
   F.onSnapshot(F.collection(F.db,'trips',tid,'items'),s=>{St.items[tid]=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{})]}
 function unwatch(tid){(subs[tid]||[]).forEach(u=>u());delete subs[tid]}
-function forget(tid){mine=mine.filter(x=>x!==tid);lsSet('escale-voyages',mine);unwatch(tid);delete tripMap[tid];delete St.items[tid];delete St.missing[tid];delete ME[tid];saveMe();refreshTrips()}
+function forget(tid){mine=mine.filter(x=>x!==tid);lsSet('escale-voyages',mine);acctPush();unwatch(tid);delete tripMap[tid];delete St.items[tid];delete St.missing[tid];delete ME[tid];saveMe();refreshTrips()}
+/* ---------- Compte Google (app seulement) : garde la liste des voyages dans users/{uid} ---------- */
+const isGoogle=()=>!!(F&&F.auth&&F.auth.currentUser&&!F.auth.currentUser.isAnonymous);
+const acctEmail=()=>isGoogle()?(F.auth.currentUser.email||''):'';
+var acctT=null,acctReady=false;
+function acctPush(){if(!acctReady||!isGoogle())return;clearTimeout(acctT);acctT=setTimeout(()=>{const u=F.auth.currentUser;if(!u||u.isAnonymous)return;
+ const ids=mine.filter(id=>id!=='demo').slice(0,300),me={};ids.forEach(id=>{if(typeof ME[id]==='string')me[id]=ME[id]});
+ W(F.setDoc(F.doc(F.db,'users',u.uid),{trips:ids,me,t:Date.now()}))},800)}
+async function acctSync(){const u=F&&F.auth&&F.auth.currentUser;if(!u||u.isAnonymous)return 0;let added=0;
+ try{const snap=await F.getDoc(F.doc(F.db,'users',u.uid)),d=snap.exists()?snap.data():{};
+  (Array.isArray(d.trips)?d.trips:[]).forEach(id=>{if(typeof id==='string'&&/^[a-z0-9]{16,}$/i.test(id)&&!mine.includes(id)){mine.push(id);added++;watch(id)}});
+  if(added)lsSet('escale-voyages',mine);
+  const rm=d.me&&typeof d.me==='object'?d.me:{};let ch=false;Object.keys(rm).forEach(k=>{if(!ME[k]&&typeof rm[k]==='string'){ME[k]=rm[k];ch=true}});
+  acctReady=true;if(ch)saveMe();acctPush();render()}catch(e){acctReady=true}
+ return added}
+let FA=null;const fa=()=>FA||(FA=window.Capacitor.registerPlugin('FirebaseAuthentication'));
+async function googleSignIn(){const s=V.sheet&&V.sheet.type==='login'?V.sheet:null,why=s?s.why:'';
+ if(!F||!F.auth){if(s){s.err='Pas de connexion Internet pour le moment.';paintSheet()}return}
+ if(s){s.busy=true;s.err='';paintSheet()}
+ try{const r=await fa().signInWithGoogle(),tok=r&&r.credential&&r.credential.idToken;if(!tok)throw new Error('jeton Google manquant');
+  const A=F.authM,cred=A.GoogleAuthProvider.credential(tok),cur=F.auth.currentUser;
+  try{if(cur&&cur.isAnonymous)await A.linkWithCredential(cur,cred);else await A.signInWithCredential(F.auth,cred)}
+  catch(e){const c=(e&&e.code)||'';if(c==='auth/credential-already-in-use'||c==='auth/email-already-in-use')await A.signInWithCredential(F.auth,A.GoogleAuthProvider.credentialFromError(e)||cred);else throw e}
+  acctReady=false;const added=await acctSync();V.sheet=null;paintSheet();render();
+  toast('Connecté : '+acctEmail()+(added?' · '+added+' voyage'+(added>1?'s':'')+' retrouvé'+(added>1?'s':''):''));
+  if(why==='newtrip')setTimeout(()=>openTrip(null),400)}
+ catch(e){const m=String((e&&(e.code||e.message))||'');if(!V.sheet||V.sheet.type!=='login')return;V.sheet.busy=false;
+  V.sheet.err=/cancel|annul/i.test(m)?'':'La connexion Google n’a pas marché. Réessaie dans un moment.'+(m?' ('+m.slice(0,90)+')':'');paintSheet()}}
+async function googleSignOut(){try{await fa().signOut()}catch(e){}
+ try{await F.authM.signOut(F.auth);await F.authM.signInAnonymously(F.auth)}catch(e){}
+ acctReady=false;V.sheet=null;paintSheet();render();toast('Tu es déconnecté. Tes voyages restent sur ce téléphone.')}
+function acctNudge(){if(!NATIVE||!St.loaded||St.mode!=='fb'||isGoogle()||!St.trips.some(t=>t.id!=='demo'))return '';
+ let first=lsGet('escale-acct-vu',0);if(!first){first=Date.now();lsSet('escale-acct-vu',first)}
+ if(Date.now()-first<3*864e5||Date.now()<lsGet('escale-acct-plustard',0))return '';
+ return `<div class="note stack"><div><b>Ne perds jamais tes voyages</b> : connecte-toi avec Google pour les retrouver sur n’importe quel téléphone.</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="gloginopen">Me connecter avec Google</button><button class="btn" data-act="acctlater">Plus tard</button></div></div>`}
+const acctLine=()=>!NATIVE||St.mode!=='fb'?'':isGoogle()?`<div class="card row"><div class="grow sub">Connecté : <b>${esc(acctEmail())}</b></div><button class="btn sm" data-act="glogout">Se déconnecter</button></div>`:`<button class="btn full" data-act="gloginopen">Me connecter avec Google</button>`;
 function startLocal(){St.mode='local';loc=lsGet('escale-local',loc);syncLoc();St.loaded=true;render()}
 function syncLoc(){for(const k in tripMap)delete tripMap[k];for(const id in loc.trips){tripMap[id]=loc.trips[id];St.items[id]=Object.values(loc.items[id]||{})}refreshTrips()}
 const saveLoc=()=>{lsSet('escale-local',loc);syncLoc();render()};
@@ -286,13 +321,13 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
  let body='';
  if(!St.loaded)body=`<div class="card empty">Connexion…</div>`;
  else if(!ts.length)body=`<div class="welcome"><h2>Ton premier voyage commence ici.</h2><p class="sub">Le programme jour par jour, la carte, les réservations et les dépenses partagées entre amis, au même endroit.</p>
-<button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>
+<button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button>${NATIVE&&St.mode==='fb'&&!isGoogle()?`<button class="btn full" data-act="gloginopen">J’ai déjà des voyages : me connecter avec Google</button>`:''}<label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>
 <div class="hsec">Découvrir</div>${demo}`;
  else{
   if(now.length)body+=`<div class="hsec">En cours</div>${now.map(cur).join('')}`;
   if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
   if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
-  body+=`<button class="btn full" data-act="savelinks">Sauvegarder mes liens</button><button class="btn full" data-act="joinform">Rejoindre ou récupérer avec un lien</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label><div class="hsec">Découvrir</div>${demo}`}
+  body+=`<button class="btn full" data-act="savelinks">Sauvegarder mes liens</button><button class="btn full" data-act="joinform">Rejoindre ou récupérer avec un lien</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label>${acctLine()}<div class="hsec">Découvrir</div>${demo}`}
  const hr=new Date().getHours(),night=hr<6||hr>=20,dusk=hr>=17&&hr<20;
  const meName=(()=>{for(const t of St.trips){const p=ME[t.id]&&t.people.find(x=>x.id===ME[t.id]);if(p&&p.name)return p.name}return ''})();
  const hello=(hr>=5&&hr<12?'Bon matin':hr>=12&&hr<18?'Bon après-midi':'Bonsoir')+(meName?', '+meName:'');
@@ -301,7 +336,7 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
 <div class="hhello">${esc(hello)}</div><div class="hdate">${esc(new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}))}</div>
 <h1>Mes voyages</h1></div></div>
 <div class="wrap stack">${notes()}
-${St.loaded&&!linksSaved()?`<div class="note stack"><div><b>Sauvegarde tes liens</b> : si tu changes de téléphone, ils te permettront de retrouver tous tes voyages.</div><button class="btn pri" data-act="savelinks">Sauvegarder mes liens</button></div>`:''}
+${acctNudge()}${St.loaded&&!(NATIVE&&St.mode==='fb')&&!linksSaved()?`<div class="note stack"><div><b>Sauvegarde tes liens</b> : si tu changes de téléphone, ils te permettront de retrouver tous tes voyages.</div><button class="btn pri" data-act="savelinks">Sauvegarder mes liens</button></div>`:''}
 ${Object.keys(St.missing).filter(id=>mine.includes(id)).map(id=>`<div class="card row"><div class="grow sub">Un voyage a été supprimé par un des voyageurs.</div><button class="btn sm" data-act="forget" data-id="${esc(id)}">Retirer</button></div>`).join('')}
 ${installCard()}${body}
 <p class="foot">${esc(modeLine())}</p></div>
@@ -1079,6 +1114,7 @@ ${x.videos.length<5?`<div class="addrow"><input type="url" id="vidurl" placehold
 <div class="sub">Publie ta vidéo sur YouTube (non répertoriée), TikTok, Instagram ou Google Photos, puis colle le lien ici.</div>`:''}
 ${err}<button class="btn pri" type="submit" ${s.busy?'disabled':''}>${s.isNew?'Publier le souvenir':'Enregistrer'}</button>
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delvlog">Supprimer le souvenir</button>`}${cancel}`)}
+ if(s.type==='login')return wrap(s.why==='newtrip'?'Connecte-toi pour créer ton voyage':'Garde tes voyages',`<div class="sub">${s.why==='newtrip'?'Ton voyage sera lié à ton compte Google : tu le retrouveras sur n’importe quel téléphone. Tes amis, eux, le rejoignent sans compte.':'Connecte-toi avec Google : la liste de tes voyages sera gardée dans ton compte, et tu la retrouveras sur n’importe quel téléphone.'}</div>${err}<button type="button" class="btn pri" data-act="glogin"${s.busy?' disabled':''}>${s.busy?'Connexion…':'Continuer avec Google'}</button>${cancel}`);
  if(s.type==='links')return wrap('Mes liens',`<div class="sub">Copie ce texte (appui long) et garde-le dans tes notes ou envoie-le-toi.</div><textarea rows="10" readonly style="font-size:14px">${esc(s.text)}</textarea>${cancel}`);
  if(s.type==='copy')return wrap('Bilan à envoyer',`<div class="sub">${s.copied?'Copié! Colle-le dans la conversation du groupe.':'Sélectionne le texte et copie-le.'}</div><textarea class="copy" readonly>${esc(s.text)}</textarea><button type="button" class="btn" data-act="close">Fermer</button>`);
  return ''}
@@ -1209,7 +1245,11 @@ document.addEventListener('change',e=>{if(e.target.dataset.phr&&V.sheet&&V.sheet
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
  if(b.classList.contains('ov')&&e.target!==b)return;
  const a=b.dataset.act,t=curT(),id=b.dataset.id,find=()=>(St.items[t.id]||[]).find(i=>i.id===id);
- if(a==='newtrip')openTrip(null);
+ if(a==='newtrip'){if(NATIVE&&St.mode==='fb'&&!isGoogle()){V.sheet={type:'login',why:'newtrip'};paintSheet()}else openTrip(null)}
+ else if(a==='gloginopen'){V.sheet={type:'login',why:''};paintSheet()}
+ else if(a==='glogin'){if(!V.sheet||!V.sheet.busy)googleSignIn()}
+ else if(a==='glogout')googleSignOut();
+ else if(a==='acctlater'){lsSet('escale-acct-plustard',Date.now()+14*864e5);render()}
  else if(a==='settings')openTrip(t);
  else if(a==='addstop'){const x=V.sheet.x,L=x.stops,last=L[L.length-1],st=last&&last.end&&last.end<x.end?last.end:x.start;L.push({id:uid(),title:'',start:st,end:x.end,cur:x.cur,cc:'',t:Date.now()});paintSheet();const l=document.querySelectorAll('#sheet [data-sk=title]');l[l.length-1].focus()}
  else if(a==='delstop'){V.sheet.x.stops.splice(+b.dataset.v,1);paintSheet()}
