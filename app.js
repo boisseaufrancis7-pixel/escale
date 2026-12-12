@@ -198,7 +198,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='47';
+const APPV='48';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -276,6 +276,13 @@ function home(){
   if(muted)stamp=`<span class="stamp" aria-hidden="true">Voyagé<small>${D(t.end).getFullYear()}</small></span>`;
   return `<a class="hrow${muted?' muted':''}" href="#t-${esc(t.id)}" style="--i:${ri++}"><span class="dblock"><b>${D(t.start).getDate()}</b><span>${esc(mon(t.start))}</span></span>
 <span class="grow"><span class="t1">${flag(t)}${esc(t.name)}</span><span class="sub">${sub}</span>${extra}</span>${stamp}${chev}</a>`};
+ const sd=x=>D(x).toLocaleDateString('fr-CA',{day:'numeric',month:'short'});
+ const balTxt=t=>{if(!ME[t.id]||!St.items[t.id])return '';const v=balances(t)[ME[t.id]]||0;return v>0?'On te doit '+money(v,t.home):v<0?'Tu dois '+money(-v,t.home):''};
+ const pass=(t,on)=>{const ds=days(t),i=ds.indexOf(d0),n=diffDays(d0,t.start),nx=on&&St.items[t.id]?nextUp(t):null,bt=balTxt(t);
+  const fl=[...new Set(stopsOf(t).map(x=>ccFlag(x.cc)).filter(Boolean))].join('')||curFlag(t.cur||t.home);
+  return `<a class="pass${on?' on':''}" href="#t-${esc(t.id)}" style="--i:${ri++}"><div class="ptop"><div class="pttl"><b><span aria-hidden="true">${fl}</span> ${esc(t.name)}</b><span class="pcd">${on?'En cours':n===1?'Demain':'À venir'}</span></div>
+<div class="proute"><div class="ppt"><small>DÉPART</small><strong>${esc(sd(t.start))}</strong></div><div class="pline">${PLN}</div><div class="ppt r"><small>RETOUR</small><strong>${esc(sd(t.end))}</strong></div></div></div>
+<div class="ptear"></div><div class="pstub"><div class="pbig">${on?'Jour '+(i+1)+'<span>sur '+ds.length+'</span>':n+'<span>'+(n===1?'jour':'jours')+' avant le départ</span>'}</div><div class="pwho">${on&&nx?'Prochain · '+esc(untilTxt(nx))+'<br>'+esc(nx.title):esc(String(t.dest||'').split(',')[0])+'<br>'+t.people.length+' voyageur'+(t.people.length>1?'s':'')}</div></div>${bt?`<div class="pfoot">${esc(bt)}</div>`:''}</a>`};
  const cur=t=>{const ds=days(t),i=ds.indexOf(d0),nx=St.items[t.id]?nextUp(t):null;
   return `<a class="nowcard" href="#t-${esc(t.id)}" style="--i:${ri++}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="t1" style="font-size:18px">${flag(t)}${esc(t.name)}</div><div class="sub">${esc(t.dest)}</div></div>${chev}</div>
 <div class="nowday">Jour ${i+1}<span> sur ${ds.length}</span></div>${prog(ds.length>1?Math.round(i/(ds.length-1)*92+4):50,'Jour '+(i+1)+' sur '+ds.length)}
@@ -288,10 +295,10 @@ ${nx?`<div class="nownext"><span class="sub">Prochain · <b style="color:var(--s
 <button class="btn pri full" data-act="newtrip">Créer un voyage</button><button class="btn full" data-act="joinform">Rejoindre avec un lien d’invitation</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label></div>
 <div class="hsec">Découvrir</div>${demo}`;
  else{
-  if(now.length)body+=`<div class="hsec">En cours</div>${now.map(cur).join('')}`;
-  if(next.length)body+=`<div class="hsec">À venir</div><div class="hlist">${next.map(t=>{const n=diffDays(d0,t.start);return row(t,(n===1?'demain':'dans '+n+' jours')+' · '+esc(t.dest))}).join('')}</div>`;
+  if(now.length)body+=`<div class="hsec">En cours</div><div class="passes">${now.map(t=>pass(t,1)).join('')}</div>`;
+  if(next.length)body+=`<div class="hsec">À venir</div><div class="passes">${next.map(t=>pass(t,0)).join('')}</div>`;
   if(past.length)body+=`<div class="hsec">Terminés</div><div class="hlist">${past.map(t=>row(t,esc(t.dest)+(St.items[t.id]?' · '+money(spent(t),t.home):''),1)).join('')}</div>`;
-  body+=`<button class="btn full" data-act="savelinks">Sauvegarder mes liens</button><button class="btn full" data-act="joinform">Rejoindre ou récupérer avec un lien</button><label class="btn full" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" data-file="import" hidden></label><div class="hsec">Découvrir</div>${demo}`}
+  body+=`<div class="hsec">Outils</div><div class="tools"><button class="tool" data-act="savelinks">${EIC('save',62)}<b>Sauvegarder</b><span>pour retrouver tes voyages</span></button><button class="tool" data-act="joinform">${EIC('join',62)}<b>Rejoindre</b><span>avec le lien d’un ami</span></button><label class="tool">${EIC('import',62)}<b>Importer</b><span>un fichier de voyage</span><input type="file" accept=".json,application/json" data-file="import" hidden></label></div><div class="hsec">Découvrir</div>${demo}`}
  const hr=new Date().getHours(),night=hr<6||hr>=20,dusk=hr>=17&&hr<20;
  const meName=(()=>{for(const t of St.trips){const p=ME[t.id]&&t.people.find(x=>x.id===ME[t.id]);if(p&&p.name)return p.name}return ''})();
  const hello=(hr>=5&&hr<12?'Bon matin':hr>=12&&hr<18?'Bon après-midi':'Bonsoir')+(meName?', '+meName:'');
