@@ -193,13 +193,16 @@ const I={
  bed:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V6M3 13h18v5M21 13a3 3 0 0 0-3-3h-7v3"/><circle cx="7" cy="10" r="2"/></svg>',
  car:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>',
  tick:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>'};
+/* Icônes en couleur d'Escale (icons/escale, d'après Fluent Emoji de Microsoft, licence MIT) */
+const EIC=(k,sz)=>`<img src="icons/escale/${k}.webp" width="${sz}" height="${sz}" alt="" aria-hidden="true" decoding="async">`;
+['pin','plane','bed','car','tick'].forEach(k=>{I[k]=EIC(k,40)});I.rec=EIC('rec',40);I.pay=EIC('rec',40);
 const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d’auto',I.car],autre:['Autre',I.tick]};
 
 /* ---------- Vues ---------- */
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='46';
+const APPV='47';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV+(NATIVE?' · app de test':'');
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -959,13 +962,10 @@ const TABN={prep:'Préparer',plan:'Jours',today:'Aujourd’hui',map:'Carte',mone
 function helpHtml(k){const [h,intro,sec]=HELP[k];
  return `<p style="margin:0;font-size:17px">${esc(intro)}</p>
 ${sec.map(([t,L])=>`<div class="card stack" style="padding:14px 16px;gap:8px"><h3 style="margin:0;font-size:17px">${esc(t)}</h3><ul style="margin:0;padding-left:20px;display:grid;gap:6px">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+${k==='home'?'<p class="sub" style="margin:0;font-size:13px">Icônes : d’après Fluent Emoji de Microsoft (licence MIT), personnalisées pour Escale.</p>':''}
 <button type="button" class="btn pri" data-act="close">J’ai compris</button>`}
-const TABI={today:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
- plan:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
- map:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
- money:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
- vlog:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
- prep:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'};
+const TABI=Object.fromEntries(['today','plan','map','money','vlog','prep'].map(k=>[k,EIC(k,34)]));
+const TABD={prep:'Valises, réservations et documents',plan:'Ton programme jour par jour',today:'Ce qui se passe aujourd’hui',map:'Tous tes lieux sur la carte',money:'Budget, dépenses et remboursements',vlog:'Photos et souvenirs du groupe'};
 function trip(t){if(t.id!=='demo')setTimeout(()=>retryMissing(t),1500);tripCurs(t).forEach(c=>{if(c!==t.cur)rateFor(t,c)});
  watch(t.id);
  if(!V.tab)V.tab='today';
@@ -976,7 +976,7 @@ function trip(t){if(t.id!=='demo')setTimeout(()=>retryMissing(t),1500);tripCurs(
  return `<div class="band hband tband">${skyHtml()}<div class="bin"><div class="bandrow"><a class="btn sm onband" href="#" aria-label="Retour aux voyages">${I.back}Voyages</a><span class="row" style="gap:8px"><button class="btn sm onband" data-act="help" data-v="${V.tab}" aria-label="Comment fonctionne l’onglet ${esc(TABN[V.tab])}" style="width:44px;padding:0;font:700 20px/1 Georgia,serif;font-style:italic">i</button><button class="btn sm onband" data-act="invite">Inviter</button><button class="btn sm onband" data-act="settings" aria-label="Réglages du voyage" style="width:44px;padding:0">${I.gear}</button></span></div>
 <h1>${esc(t.name)}</h1><p class="tag">${esc(t.dest)} · ${esc(fmtLong(t.start))} au ${esc(fmtLong(t.end))} · ${t.people.length} voyageur${t.people.length>1?'s':''}</p>
 <div class="status">${esc(status(t))}${mine!==null&&St.items[t.id]?' · '+(mine>0?'tu récupères '+money(mine,t.home):mine<0?'tu dois '+money(-mine,t.home):'tu es quitte'):''}</div></div></div>
-<div class="wrap stack">${t.id==='demo'?demoBar():notes()}
+<div class="wrap stack"><div class="tabhero"><span class="ti">${EIC(V.tab,64)}</span><div><b>${esc(TABN[V.tab])}</b><span class="d">${esc(TABD[V.tab])}</span></div></div>${t.id==='demo'?demoBar():notes()}
 ${!ME[t.id]?`<div class="card stack"><h3>Qui es-tu dans ce voyage?</h3><div class="row" style="flex-wrap:wrap;gap:8px">${t.people.map(p=>`<button class="btn sm" data-act="iam" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<button class="btn sm" data-act="newme">Je ne suis pas dans la liste</button></div></div>`:''}
 ${!St.items[t.id]?`<div class="card empty">Chargement…</div>`:body}
 <p class="foot">${esc(modeLine())}</p></div>
@@ -1091,7 +1091,8 @@ function leftTxt(){const s=V.sheet;if(!s||s.type!=='exp')return '';const x=s.x,c
 
 /* ---------- Rendu ---------- */
 function render(){if(DRAG.on){DRAG.later=true;return}refreshSplash();const r=route(),t=curT(),cf=document.activeElement&&document.activeElement.id==='conv';
- $('#app').innerHTML=r&&t?trip(t):r&&St.loaded&&(St.missing[r]||St.mode==='local')?`<div class="wrap"><div class="card empty stack" style="align-items:center"><div>Ce voyage n’existe plus.</div><a class="btn" href="#">Retour</a></div></div>`:home();
+ const ROOT=document.documentElement;$('#app').innerHTML=r&&t?trip(t):r&&St.loaded&&(St.missing[r]||St.mode==='local')?`<div class="wrap"><div class="card empty stack" style="align-items:center"><div>Ce voyage n’existe plus.</div><a class="btn" href="#">Retour</a></div></div>`:home();
+ if(r&&t)ROOT.dataset.tab=V.tab;else delete ROOT.dataset.tab;
  // Animations d'entrée seulement quand on change d'écran (pas à chaque mise à jour des données).
  {const k=(r||'home')+'|'+(t?V.tab||'':''),A=$('#app');if(k!==V.animKey){V.animKey=k;A.classList.add('anim');clearTimeout(V.animT);V.animT=setTimeout(()=>A.classList.remove('anim'),1200)}}
  if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
