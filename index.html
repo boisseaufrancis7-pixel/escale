@@ -527,13 +527,44 @@ html.splashing,html.splashing body{overflow:hidden}
 .tabhero .ti img{width:64px;height:64px;display:block}
 .tabhero b{display:block;font-size:22px;line-height:1.15}
 .tabhero .d{font-size:14px;opacity:.92}
+/* ---------- Accueil : voyages en carte d'embarquement et tuiles Outils (version 48) ---------- */
+.passes{display:grid;gap:14px}
+.pass{position:relative;display:block;border-radius:24px;color:#fff;text-decoration:none;background:linear-gradient(135deg,#3BA3F0 0%,#0A74B4 55%,#075A8E 100%);box-shadow:0 14px 28px -14px rgb(10 116 180/.7);overflow:hidden;animation:hin .45s both cubic-bezier(.2,.8,.3,1);animation-delay:calc(var(--i,0)*60ms)}
+.pass.on{background:linear-gradient(135deg,#FDBA74 0%,#EA580C 55%,#C2410C 100%);box-shadow:0 14px 28px -14px rgb(234 88 12/.7)}
+.pass::before{content:'';position:absolute;right:-50px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgb(255 255 255/.10);pointer-events:none}
+.pass .ptop{padding:16px 18px 14px;position:relative}
+.pass .pttl{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pass .pttl b{font-size:20px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.pass .pcd{background:rgb(255 255 255/.18);border:1px solid rgb(255 255 255/.3);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap;letter-spacing:0}
+.pass .proute{display:flex;align-items:center;gap:10px;margin-top:14px}
+.pass .ppt small{display:block;font-size:11px;letter-spacing:.08em;opacity:.8;font-weight:700}
+.pass .ppt strong{font-size:22px;line-height:1.1;white-space:nowrap}
+.pass .ppt.r{text-align:right}
+.pass .pline{flex:1;position:relative;height:28px;min-width:40px}
+.pass .pline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgb(255 255 255/.55)}
+.pass .pline svg{position:absolute;left:calc(50% - 15px);top:-1px;width:22px;height:22px;padding:4px;border-radius:50%;background:#0A74B4;color:#fff}
+.pass.on .pline svg{background:#EA580C}
+.pass .ptear{position:relative;border-top:2px dashed rgb(255 255 255/.4);margin:0 18px}
+.pass .ptear::before,.pass .ptear::after{content:'';position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:#E6F3FC}
+.pass .ptear::before{left:-30px}.pass .ptear::after{right:-30px}
+.pass .pstub{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px 14px;font-size:14px}
+.pass .pbig{font-size:30px;font-weight:800;line-height:1}
+.pass .pbig span{font-size:14px;font-weight:600;opacity:.85;margin-left:5px}
+.pass .pwho{text-align:right;opacity:.92;line-height:1.35;min-width:0}
+.pass .pfoot{margin:0 18px 14px;padding:6px 12px;border-radius:999px;background:rgb(255 255 255/.18);font-size:13px;font-weight:700;display:inline-block}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tool{background:#fff;border:0;border-radius:20px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;box-shadow:0 1px 2px rgb(14 34 51/.06),0 6px 16px -10px rgb(14 34 51/.25);font:inherit;color:inherit;cursor:pointer}
+.tool img{width:62px;height:62px;margin-bottom:2px}
+.tool b{font-size:15px;line-height:1.2}
+.tool span{font-size:12.5px;line-height:1.3;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){.pass{animation:none}}
 </style>
 </head>
 <body>
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=47"></script>
-<script src="app.js?v=47"></script>
+<script src="firebase-config.js?v=48"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
