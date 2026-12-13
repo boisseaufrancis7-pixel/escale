@@ -102,6 +102,7 @@ input[type=text],input[type=date],input[type=time],select,textarea,.inp{min-heig
 textarea{padding:10px 12px;min-height:80px;resize:vertical}
 .big{font:700 26px Sora,sans-serif;height:60px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+div.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
 .ck input{width:22px;height:22px;accent-color:var(--sun)}
 .split{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px;align-items:center}
@@ -222,9 +223,6 @@ input[type=url]{min-height:48px;border-radius:12px;border:1px solid transparent;
 .vdesc{margin:0;font-size:15px;white-space:pre-line}
 .stars{display:inline-flex;gap:1px;flex:none}.stars svg{width:16px;height:16px}
 .st svg{fill:var(--line)}.st.on svg{fill:var(--sun)}
-.vvid{display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px;background:var(--bg);text-decoration:none;color:inherit;min-height:56px}
-.vvid img{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none}
-.vplay{width:56px;height:44px;border-radius:10px;background:var(--sun);color:var(--accI);display:flex;align-items:center;justify-content:center;flex:none}
 .starpick{display:flex;gap:6px;margin-top:6px}
 .starpick button{width:44px;height:44px;border-radius:12px;border:0;background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .starpick button svg{fill:var(--line);width:26px;height:26px}.starpick button[aria-pressed=true] svg{fill:var(--sun)}
@@ -251,7 +249,7 @@ body{background:linear-gradient(180deg,#CFEAFB 0,#EAF6FD 340px) no-repeat,#EAF6F
 .status{background:#FFFFFF;color:var(--sun)}
 .fab .btn{background:var(--sun);border-color:var(--sun);color:#fff;box-shadow:0 8px 22px rgb(10 116 180/.3)}
 .bnav{background:#FFFFFF}
-.ico,.dblock,.nownext,.pill,.vvid{background:var(--bg)}
+.ico,.dblock,.nownext,.pill{background:var(--bg)}
 .chk{border-color:#9DB9CC;background:#fff}
 .chk[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#fff}
 .seg{background:#FFFFFF}
@@ -464,6 +462,34 @@ html.splashing,html.splashing body{overflow:hidden}
 .bst{color:#F2A900;font-size:18px;white-space:nowrap}
 .bstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
 .bstat{background:#EAF6FD;border-radius:16px;padding:14px 6px;text-align:center}.bstat b{display:block;font:800 26px Sora,sans-serif;color:#0A74B4}.bstat span{font-size:13px;color:#4d6475}
+.book{--bA:#0A74B4;--bK:#4d87ab;--bL:#E3F3FC;--bS:#EAF6FD;--bD:#9ccfee;--bP:#7cc0e8}
+.book.th-sunset{--bA:#C2410C;--bK:#b4643c;--bL:#FDEBDD;--bS:#FEF1E6;--bD:#f3b48c;--bP:#f0a07a}
+.book.th-forest{--bA:#27753A;--bK:#4f8a5c;--bL:#E3F3E6;--bS:#ECF7EE;--bD:#9fd1aa;--bP:#86c495}
+.book.th-rose{--bA:#C2367A;--bK:#b0577f;--bL:#FBE4EF;--bS:#FDEEF5;--bD:#f0a8c8;--bP:#eb95bd}
+.book.th-lilac{--bA:#6A4BD8;--bK:#7d67c4;--bL:#ECE7FC;--bS:#F3F0FE;--bD:#bfb0f3;--bP:#a996ee}
+.book .bcover{background:linear-gradient(var(--bL),#fff 70%)}.book .bend{background:linear-gradient(#fff,var(--bL))}
+.book .bkick{color:var(--bK)}.book .btitle,.book .bh,.book .btime,.book .bstat b{color:var(--bA)}.book .bplane{color:var(--bP)}
+.book .btl{border-left-color:var(--bD)}.book .bmem{border-top-color:var(--bD)}.book .bstat{background:var(--bS)}
+.bintro{font:600 26px/1.2 Caveat,cursive;color:#4d6475;margin:-4px 0 0}
+.bh3{font:700 16px Sora,sans-serif;margin:18px 0 8px;color:#1d2b36}
+.btro{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btr{background:var(--bS);border-radius:18px;padding:16px 10px;text-align:center;break-inside:avoid}
+.btre{font-size:40px;line-height:1.1}.btrl{font:600 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--bK);margin-top:6px}
+.btrw{font:700 30px/1.1 Caveat,cursive;color:var(--bA);margin:4px 0;overflow-wrap:anywhere}
+.bbar{display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.bbar i{display:block;height:12px;border-radius:9px;background:var(--bS)}.bbar i b{display:block;height:100%;border-radius:9px;background:var(--bA)}
+.bbar em{font-style:normal;font-weight:700;white-space:nowrap}
+.book .bstats.m b{font-size:clamp(15px,4.4vw,22px);white-space:nowrap}
+.btr:last-child:nth-child(odd){grid-column:1/-1}
+.bstays{display:flex;flex-direction:column;gap:12px}.bstay{display:flex;gap:12px;align-items:flex-start;break-inside:avoid;padding:10px 12px;border-radius:14px;background:var(--bS)}
+.bse{font-size:26px;line-height:1;width:34px;flex:none;text-align:center}
+.bcust summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center}
+.bkthemes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.bkth{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--card);border-radius:20px;padding:6px 12px;font:600 14px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.bkth i{width:16px;height:16px;border-radius:50%}.bkth[aria-pressed=true],.bkcv[aria-pressed=true]{border-color:var(--ink)}
+.bkcovers{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}.bkcv{flex:none;width:64px;height:64px;border-radius:12px;border:3px solid transparent;padding:0;overflow:hidden;background:var(--bg);cursor:pointer}
+.bkcv img{width:100%;height:100%;object-fit:cover;display:block}.bkcv.auto{font:700 13px Inter,sans-serif;color:var(--ink);border-color:var(--line)}.bkcv.auto[aria-pressed=true]{border-color:var(--ink)}
+div.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.ck{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:500}.ck input{width:22px;height:22px}
 .bend{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;padding:60px 22px;background:linear-gradient(#fff,#E3F3FC)}
 @media print{
  @page{size:letter;margin:12mm}
@@ -564,7 +590,7 @@ html.splashing,html.splashing body{overflow:hidden}
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=48"></script>
-<script src="app.js?v=48"></script>
+<script src="firebase-config.js?v=49"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
