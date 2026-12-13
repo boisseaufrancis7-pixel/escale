@@ -767,12 +767,15 @@ async function printBook(t){let r=document.getElementById('printroot');if(!r){r=
  r.innerHTML=`<div class="book">${bookHtml(t)}</div>`;const old=document.title;document.title='Carnet de voyage - '+t.name;
  try{await document.fonts.ready}catch(e){}await Promise.all([...r.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
  const done=()=>{document.title=old;r.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);
+ if(NATIVE){try{await nat().print({name:'Carnet de voyage - '+t.name})}catch(e){toast('Impossible d’ouvrir l’impression sur cet appareil.')}return done()}
  try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
+function nat(){return window.Capacitor.registerPlugin('EscaleNative')}
 
 /* ---------- Sauvegarde (fichier) et import ---------- */
 const TRIP_KEYS=['name','dest','start','end','people','home','cur','rate','rateAuto','rateDate','budget','created','geo','lat','lng'];
 function exportTrip(t){const data={app:'escale',format:1,exported:new Date().toISOString(),trip:{...t},items:(St.items[t.id]||[]).map(i=>({...i}))};
  const name=('Escale - '+t.name+' - '+today()).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ')+'.json';
+ if(NATIVE){nat().shareFile({name,text:JSON.stringify(data),mime:'application/json',title:'Enregistrer la sauvegarde'}).then(()=>toast('Choisis où garder ta sauvegarde : Google Drive, courriel…')).catch(()=>toast('Impossible d’enregistrer la sauvegarde.'));return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
  toast('Sauvegarde enregistrée : regarde dans tes Téléchargements (« '+name+' »).')}
 async function importTrip(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('Ce fichier n’est pas une sauvegarde Escale.')}
@@ -837,7 +840,8 @@ function linksText(){const ts=St.trips.filter(t=>t.id!=='demo').sort((a,b)=>(a.s
  return 'Mes voyages Escale (garde ce message : il permet de retrouver tes voyages sur un autre téléphone)\n\n'+ts.map(t=>'• '+t.name+' ('+fmtRange(t.start,t.end)+')\n'+inviteLink(t)).join('\n\n')}
 async function saveLinks(){const ts=St.trips.filter(t=>t.id!=='demo');if(!ts.length)return toast('Aucun voyage à sauvegarder.');
  const text=linksText();let ok=false;
- if(navigator.share){try{await navigator.share({title:'Mes voyages Escale',text});ok=true}catch(e){if(e&&e.name==='AbortError')return}}
+ if(NATIVE){try{await nat().shareText({title:'Mes voyages Escale',text});ok=true}catch(e){}}
+ if(!ok&&navigator.share){try{await navigator.share({title:'Mes voyages Escale',text});ok=true}catch(e){if(e&&e.name==='AbortError')return}}
  if(!ok){try{await navigator.clipboard.writeText(text);ok=true;toast('Liens copiés : colle-les dans tes notes ou envoie-les-toi.')}catch(e){V.sheet={type:'links',text};paintSheet();return}}
  lsSet('escale-liens-ok',ts.map(t=>t.id).sort().join(','));render()}
 const linksSaved=()=>{const ids=St.trips.filter(t=>t.id!=='demo').map(t=>t.id).sort().join(',');return !ids||lsGet('escale-liens-ok','')===ids};
@@ -1065,7 +1069,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='install')return wrap('Installer Escale sur ton iPhone',installHtml());
  if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
-<div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
+<div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis ${NATIVE?'en haut':'dans Chrome'} choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
 <button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button><div class="book">${bookHtml(t)}</div><button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
  if(s.type==='org')return orgHtml(t,s,wrap,cancel);
  if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
