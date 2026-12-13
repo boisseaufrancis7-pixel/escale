@@ -198,7 +198,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='48';
+const APPV='49';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV;
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -250,7 +250,7 @@ function buildDemo(){
   return c.toDataURL('image/jpeg',.82)}catch(e){return ''}};
  const ph=(kind,vid)=>{const d=pic(kind);if(!d)return null;const pid=id();L.push({id:pid,type:'doc',kind:'photo',data:d,w:960,h:720,vlog:vid,t:k});return pid};
  const v1=id(),v2=id();
- L.push({id:v1,type:'doc',kind:'vlog',title:'Tour en tram 28',day:D(1),place:'Martim Moniz',desc:'Le tram jaune grimpe dans les ruelles d’Alfama. On s’est collés à la fenêtre tout le long : prendre le premier départ du matin pour éviter la file!',rating:5,videos:['https://www.youtube.com/results?search_query=tram+28+lisbonne'],photos:[ph('city',v1)].filter(Boolean),by:'p2',t:k});
+ L.push({id:v1,type:'doc',kind:'vlog',title:'Tour en tram 28',day:D(1),place:'Martim Moniz',desc:'Le tram jaune grimpe dans les ruelles d’Alfama. On s’est collés à la fenêtre tout le long : prendre le premier départ du matin pour éviter la file!',rating:5,videos:[],photos:[ph('city',v1)].filter(Boolean),by:'p2',t:k});
  L.push({id:v2,type:'doc',kind:'vlog',title:'Coucher de soleil et pastéis',day:D(1),place:'Belém',desc:'Des pastéis encore chauds, puis le soleil qui se couche derrière la tour. Meilleure soirée du voyage jusqu’ici.',rating:4,videos:[],photos:[ph('sunset',v2),ph('pastry',v2)].filter(Boolean),by:'p1',t:k});
  St.items.demo=L.map(clean);
 }
@@ -733,34 +733,81 @@ function fmtRange(a,b){const A=D(a),B=D(b),m=d=>d.toLocaleDateString('fr-CA',{mo
  if(a===b)return 'le '+j(A)+' '+m(A)+' '+A.getFullYear();
  return A.getFullYear()!==B.getFullYear()?`du ${j(A)} ${m(A)} ${A.getFullYear()} au ${j(B)} ${m(B)} ${B.getFullYear()}`:A.getMonth()!==B.getMonth()?`du ${j(A)} ${m(A)} au ${j(B)} ${m(B)} ${B.getFullYear()}`:`du ${j(A)} au ${j(B)} ${m(B)} ${B.getFullYear()}`}
 const bstars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
-function bookHtml(t){const ds=days(t),P=photoMap(t),acts=items(t,'act'),V_=items(t,'vlog'),src=id=>P[id]&&P[id].data;
+/* Réglages du livret (gardés sur ce téléphone) */
+const BKP=[['stats','Le voyage en chiffres'],['best','Nos meilleurs moments'],['trophy','Les trophées du voyage'],['money','Le budget'],['stays','Nos escales (hébergements et trajets)'],['days','Les journées'],['other','Autres souvenirs']];
+const BKT=[['ocean','Océan','#0A74B4'],['sunset','Coucher de soleil','#C2410C'],['forest','Forêt','#27753A'],['rose','Rose','#C2367A'],['lilac','Lilas','#6A4BD8']];
+const bkGet=t=>({title:'',intro:'',end:'',cover:'',theme:'ocean',off:[],...lsGet('escale-book-'+t.id,{})});
+const bkSet=(t,o)=>lsSet('escale-book-'+t.id,o);
+const andJoin=a=>a.length>1?a.slice(0,-1).join(', ')+' et '+a[a.length-1]:a.join('');
+function bookHtml(t,o=bkGet(t)){const ds=days(t),P=photoMap(t),acts=items(t,'act'),V_=items(t,'vlog'),src=id=>P[id]&&P[id].data,on=k=>!(o.off||[]).includes(k);
  const vph=v=>(v.photos||[]).filter(src);
  const names=t.people.map(p=>p.name).filter(Boolean);
  const best=V_.filter(v=>vph(v).length).sort((a,b)=>(b.rating||0)-(a.rating||0)||(a.t||0)-(b.t||0));
- const cover=best[0]?src(vph(best[0])[0]):'';
+ const cover=o.cover&&src(o.cover)?src(o.cover):best[0]?src(vph(best[0])[0]):'';
  let km=0;ds.forEach(d=>{let prev=hotelFor(t,d);acts.filter(a=>a.day===d&&hasGeo(a)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')).forEach(a=>{if(prev)km+=hav(prev,a)*1.3;prev=a})});
  const nPh=V_.reduce((s,v)=>s+vph(v).length,0),nAct=acts.filter(a=>ds.includes(a.day)).length;
  const pola=(id,cap,cls='')=>`<figure class="pola ${cls}"><img src="${src(id)}" alt="">${cap?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>`;
  const mem=v=>{const ph=vph(v);return `<div class="bmem"><div class="bmemh"><h3>${esc(v.title)}</h3>${v.rating?`<span class="bst">${bstars(v.rating)}</span>`:''}</div>
 <div class="bsub">${[v.place,v.by&&nm(t,v.by)!=='(personne retirée)'?'par '+nm(t,v.by):''].filter(Boolean).map(esc).join(' · ')}</div>
 ${v.desc?`<p class="bdesc">${esc(v.desc)}</p>`:''}${ph.length?`<div class="bgrid${ph.length===1?' one':''}">${ph.map(id=>pola(id,'')).join('')}</div>`:''}
-${(v.videos||[]).length?`<div class="bsub">🎬 ${v.videos.length} vidéo${v.videos.length>1?'s':''} : ${v.videos.map(u=>esc(u)).join(' · ')}</div>`:''}</div>`};
- let h=`<section class="bpage bcover"><div class="bkick">Notre carnet de voyage</div><h1 class="btitle">${esc(t.name)}</h1>
+</div>`};
+ let h=`<section class="bpage bcover"><div class="bkick">Notre carnet de voyage</div><h1 class="btitle">${esc(o.title||t.name)}</h1>${o.intro?`<p class="bintro">${esc(o.intro)}</p>`:''}
 ${cover?`<figure class="pola"><img src="${cover}" alt=""></figure>`:''}<div class="bsubt">${esc(t.dest)}</div><div class="bdates">${esc(fmtRange(t.start,t.end))}</div>
 ${names.length?`<div class="bnames">${names.map(esc).join(' · ')}</div>`:''}<div class="bplane">✈︎ ♡ ✈︎</div></section>`;
- h+=`<section class="bpage"><h2 class="bh">Le voyage en chiffres</h2><div class="bstats">
+ const bestL=best.filter(v=>(v.rating||0)>=4);
+ if(on('stats')||(on('best')&&bestL.length))h+=`<section class="bpage">${on('stats')?`<h2 class="bh">Le voyage en chiffres</h2><div class="bstats">
 ${[[ds.length,'jour'+(ds.length>1?'s':'')],[names.length,'voyageur'+(names.length>1?'s':'')],[nAct,'activité'+(nAct>1?'s':'')],[V_.length,'souvenir'+(V_.length>1?'s':'')],[nPh,'photo'+(nPh>1?'s':'')],[km?Math.round(km/1000)+' km':'—','parcourus (environ)']].map(([n,l])=>`<div class="bstat"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-${t.cur!==t.home?`<p class="bnote">Les monnaies du voyage : ${esc(curName(t.cur))} et ${esc(curName(t.home))}.</p>`:''}
-${best.filter(v=>(v.rating||0)>=4).length?`<h2 class="bh">Nos meilleurs moments</h2><div class="bgrid">${best.filter(v=>(v.rating||0)>=4).slice(0,4).map(v=>pola(vph(v)[0],v.title)).join('')}</div>`:''}</section>`;
- ds.forEach((d,i)=>{const A=acts.filter(a=>a.day===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')),M=V_.filter(v=>v.day===d).sort((a,b)=>(a.t||0)-(b.t||0));if(!A.length&&!M.length)return;
+${t.cur!==t.home?`<p class="bnote">Les monnaies du voyage : ${esc(curName(t.cur))} et ${esc(curName(t.home))}.</p>`:''}`:''}
+${on('best')&&bestL.length?`<h2 class="bh">Nos meilleurs moments</h2><div class="bgrid">${bestL.slice(0,4).map(v=>pola(vph(v)[0],v.title)).join('')}</div>`:''}</section>`;
+ const who=ids=>andJoin(ids.map(id=>nm(t,id)).filter(n=>n!=='(personne retirée)'));
+ const top=f=>{const c={};t.people.forEach(p=>c[p.id]=0);f(c);const m=Math.max(0,...Object.values(c));return m>0?{ids:Object.keys(c).filter(k=>c[k]===m),n:m}:null};
+ if(on('trophy')){const T=[],ex=items(t,'exp');
+  const ph=top(c=>V_.forEach(v=>{if(v.by in c)c[v.by]+=vph(v).length}));if(ph&&who(ph.ids))T.push(['📸','Paparazzi du voyage',esc(who(ph.ids)),ph.n+' photo'+(ph.n>1?'s':'')]);
+  const wr=top(c=>V_.forEach(v=>{if(v.by in c)c[v.by]++}));if(wr&&who(wr.ids))T.push(['✍️','Plume d’or',esc(who(wr.ids)),wr.n+' souvenir'+(wr.n>1?'s':'')+' écrit'+(wr.n>1?'s':'')]);
+  const pd=top(c=>ex.forEach(e=>{if(e.by in c)c[e.by]+=expHome(t,e)}));if(pd&&who(pd.ids))T.push(['💳','Carte de crédit du groupe',esc(who(pd.ids)),money(pd.n,t.home)+' payés au total']);
+  let bd=null;ds.forEach((d,i)=>{const n=acts.filter(a=>a.day===d).length;if(n&&(!bd||n>bd.n))bd={d,i,n}});if(bd&&bd.n>1)T.push(['🏃','Journée marathon','Jour '+(bd.i+1),esc(longDay(bd.d))+' · '+bd.n+' activités']);
+  const ea=acts.filter(a=>a.time&&ds.includes(a.day)).sort((a,b)=>a.time.localeCompare(b.time))[0];if(ea&&ea.time<'09:00')T.push(['⏰','Réveil le plus matinal',ea.time.replace(':','h'),esc(ea.title)]);
+  const fav=best.find(v=>v.rating);if(fav)T.push(['⭐','Moment préféré',esc(fav.title),'<span class="bst">'+bstars(fav.rating)+'</span>']);
+  if(T.length>=2)h+=`<section class="bpage"><h2 class="bh">Les trophées du voyage</h2><div class="btro">${T.map(([e,l,w,d])=>`<div class="btr"><div class="btre">${e}</div><div class="btrl">${l}</div><div class="btrw">${w}</div><div class="bsub">${d}</div></div>`).join('')}</div></section>`}
+ const ex=items(t,'exp');
+ if(on('money')&&ex.length){const tot=ex.reduce((a,e)=>a+expHome(t,e),0),np=t.people.length||1,H=t.home;
+  const cat={};ex.forEach(e=>{const k=CATS.some(c=>c[0]===e.cat)?e.cat:'other';cat[k]=(cat[k]||0)+expHome(t,e)});
+  const per={};t.people.forEach(p=>per[p.id]=0);ex.forEach(e=>{const sh=shares(t,e);for(const id in sh)if(id in per)per[id]+=sh[id]});
+  const big=ex.slice().sort((a,b)=>expHome(t,b)-expHome(t,a))[0],mx=Math.max(1,...Object.values(cat)),mp=Math.max(1,...Object.values(per));
+  const bar=(l,v,m)=>`<div class="bbar"><span>${esc(l)}</span><i><b style="width:${Math.max(2,Math.round(v/m*100))}%"></b></i><em>${money(v,H)}</em></div>`;
+  h+=`<section class="bpage"><h2 class="bh">Le budget</h2><div class="bstats m">
+<div class="bstat"><b>${money(tot,H)}</b><span>dépensés en tout</span></div><div class="bstat"><b>${money(Math.round(tot/np),H)}</b><span>par personne</span></div><div class="bstat"><b>${money(Math.round(tot/Math.max(1,ds.length)),H)}</b><span>par jour</span></div></div>
+${t.budget?`<p class="bnote">Budget prévu : ${money(t.budget,H)}. ${tot<=t.budget?'Mission réussie : on est resté dedans! 🎉':'On l’a dépassé de '+money(tot-t.budget,H)+'… mais ça valait la peine!'}</p>`:''}
+<h3 class="bh3">Par catégorie</h3>${CATS.filter(c=>cat[c[0]]).sort((a,b)=>cat[b[0]]-cat[a[0]]).map(c=>bar(c[1],cat[c[0]],mx)).join('')}
+${np>1?`<h3 class="bh3">La part de chacun</h3>${t.people.filter(p=>per[p.id]).map(p=>bar(p.name,per[p.id],mp)).join('')}`:''}
+<p class="bnote">La plus grosse dépense : <b>${esc(big.desc)}</b>, ${money(expHome(t,big),H)}.</p></section>`}
+ const DK={vol:'✈️',hotel:'🛏️',auto:'🚗',autre:'📌'},st=items(t,'doc').filter(x=>DK[x.kind]).sort((a,b)=>((a.date||'9')+(a.time||'')).localeCompare((b.date||'9')+(b.time||'')));
+ if(on('stays')&&st.length)h+=`<section class="bpage"><h2 class="bh">Nos escales</h2><div class="bstays">${st.map(x=>`<div class="bstay"><span class="bse">${DK[x.kind]}</span><div><b>${esc(x.title)}</b><div class="bsub">${[x.date?longDay(x.date)+(x.time?' · '+x.time.replace(':','h'):''):'',x.addr].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}</div></section>`;
+ if(on('days'))ds.forEach((d,i)=>{const A=acts.filter(a=>a.day===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')),M=V_.filter(v=>v.day===d).sort((a,b)=>(a.t||0)-(b.t||0));if(!A.length&&!M.length)return;
   h+=`<section class="bpage bday${M.length?'':' flow'}"><div class="bkick">Jour ${i+1}</div><h2 class="bh">${esc(longDay(d))}</h2>
 ${A.length?`<div class="btl">${A.map(a=>`<div><span class="btime">${esc(a.time||'')}</span> <b>${esc(a.title)}</b>${a.place?` <span class="bsub">· ${esc(a.place)}</span>`:''}</div>`).join('')}</div>`:''}${M.map(mem).join('')}</section>`});
- const other=V_.filter(v=>!ds.includes(v.day));if(other.length)h+=`<section class="bpage"><h2 class="bh">Autres souvenirs</h2>${other.map(mem).join('')}</section>`;
- h+=`<section class="bpage bend"><div class="btitle" style="font-size:46px">Merci pour ce voyage</div><p class="bdesc" style="text-align:center">${names.length?esc(names.join(', ').replace(/, ([^,]*)$/,' et $1'))+', ':''}on recommence quand?</p><div class="bplane">♡</div><div class="bsub" style="text-align:center">Carnet créé avec Escale · ${esc(new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'}))}</div></section>`;
- return h}
+ const other=V_.filter(v=>!ds.includes(v.day));if(on('other')&&other.length)h+=`<section class="bpage"><h2 class="bh">Autres souvenirs</h2>${other.map(mem).join('')}</section>`;
+ h+=`<section class="bpage bend"><div class="btitle" style="font-size:46px">Merci pour ce voyage</div><p class="bdesc" style="text-align:center">${o.end?esc(o.end):(names.length?esc(andJoin(names))+', ':'')+'on recommence quand?'}</p><div class="bplane">♡</div><div class="bsub" style="text-align:center">Carnet créé avec Escale · ${esc(new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'}))}</div></section>`;
+ return `<div class="book th-${BKT.some(x=>x[0]===o.theme)?o.theme:'ocean'}">${h}</div>`}
 function openBook(){V.sheet={type:'book'};paintSheet();scrollTo(0,0)}
+function bkRefresh(){const t=curT(),bx=document.querySelector('.lost .book');if(!t||!bx||!V.sheet||V.sheet.type!=='book')return;const o=bkGet(t);bx.outerHTML=bookHtml(t,o);
+ document.querySelectorAll('[data-act=bktheme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===o.theme));
+ document.querySelectorAll('[data-act=bkcover]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(o.cover||'')))}
+function bkInput(el){const t=curT();if(!t)return;const o=bkGet(t),k=el.dataset.bk;
+ if(k==='page'){o.off=(o.off||[]).filter(x=>x!==el.value);if(!el.checked)o.off.push(el.value)}else o[k]=el.value.trim()?el.value:'';
+ bkSet(t,o);bkRefresh()}
+function bkPanel(t){const o=bkGet(t),P=photoMap(t),ph=[];items(t,'vlog').forEach(v=>(v.photos||[]).forEach(id=>{if(P[id]&&P[id].data)ph.push(id)}));
+ return `<details class="bcust card"${V.sheet.open?' open':''}><summary>✏️ Personnaliser le livret</summary><div class="stack">
+<label class="f">Titre<input type="text" data-bk="title" value="${esc(o.title)}" placeholder="${esc(t.name)}" maxlength="60"></label>
+<label class="f">Petit mot sur la couverture<input type="text" data-bk="intro" value="${esc(o.intro)}" placeholder="Ex. : Le plus beau voyage de notre vie" maxlength="120"></label>
+<label class="f">Message de la dernière page<textarea data-bk="end" rows="2" maxlength="300" placeholder="Ex. : Merci la gang, on recommence quand?">${esc(o.end)}</textarea></label>
+<div class="f">Couleurs<div class="bkthemes">${BKT.map(([k,l,c])=>`<button type="button" class="bkth" data-act="bktheme" data-v="${k}" aria-pressed="${o.theme===k}"><i style="background:${c}"></i>${l}</button>`).join('')}</div></div>
+${ph.length?`<div class="f">Photo de couverture<div class="bkcovers"><button type="button" class="bkcv auto" data-act="bkcover" data-v="" aria-pressed="${!o.cover}">Auto</button>${ph.slice(0,40).map(id=>`<button type="button" class="bkcv" data-act="bkcover" data-v="${esc(id)}" aria-pressed="${o.cover===id}"><img src="${photoURL(P[id])}" alt="Photo"></button>`).join('')}</div></div>`:''}
+<div class="f">Pages du livret${BKP.map(([k,l])=>`<label class="ck"><input type="checkbox" data-bk="page" value="${k}" ${(o.off||[]).includes(k)?'':'checked'}> ${l}</label>`).join('')}</div>
+<button type="button" class="btn" data-act="bkreset">Remettre le livret comme au début</button>
+<div class="sub">Ces choix sont gardés sur ce téléphone.</div></div></details>`}
 async function printBook(t){let r=document.getElementById('printroot');if(!r){r=document.createElement('div');r.id='printroot';document.body.appendChild(r)}
- r.innerHTML=`<div class="book">${bookHtml(t)}</div>`;const old=document.title;document.title='Carnet de voyage - '+t.name;
+ r.innerHTML=bookHtml(t);const old=document.title;document.title='Carnet de voyage - '+t.name;
  try{await document.fonts.ready}catch(e){}await Promise.all([...r.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
  const done=()=>{document.title=old;r.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);
  try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
@@ -876,7 +923,7 @@ ${h.ref?`<div class="sub">Réservation <span class="code">${esc(h.ref)}</span></
 
 /* ---------- Vlog : journal du voyage ---------- */
 const STAR='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
-const PLAY='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+
 const stars=n=>[1,2,3,4,5].map(k=>`<span class="st${k<=n?' on':''}">${STAR}</span>`).join('');
 const purl={};
 function photoURL(p){if(!p||!p.data)return '';const k=p.id+':'+p.data.length;if(purl[k])return purl[k];
@@ -890,22 +937,15 @@ async function shrink(file){const url=URL.createObjectURL(file);
    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
    out={data:c.toDataURL('image/jpeg',q),w,h};if(out.data.length<550000)break;max=Math.round(max*.8);q=Math.max(.45,q-.07)}
   return out}finally{URL.revokeObjectURL(url)}}
-function vprov(u){try{const h=new URL(u).hostname.replace(/^www\./,'');
- if(/youtube\.com|youtu\.be/.test(h))return 'YouTube';if(/tiktok/.test(h))return 'TikTok';if(/instagram/.test(h))return 'Instagram';
- if(/photos\.google|photos\.app\.goo\.gl/.test(h))return 'Google Photos';if(/drive\.google/.test(h))return 'Google Drive';if(/facebook|fb\.watch/.test(h))return 'Facebook';if(/vimeo/.test(h))return 'Vimeo';return h}catch(e){return 'Vidéo'}}
-function ytId(u){try{const x=new URL(u);let id='';if(x.hostname.includes('youtu.be'))id=x.pathname.slice(1).split('/')[0];
- else if(x.hostname.includes('youtube.com')){id=x.searchParams.get('v')||'';const m=x.pathname.match(/\/(shorts|embed|live)\/([\w-]+)/);if(m)id=m[2]}
- return /^[\w-]{6,20}$/.test(id)?id:''}catch(e){return ''}}
-const videoLink=u=>{const id=ytId(u);return `<a class="vvid" href="${esc(u)}" target="_blank" rel="noopener">${id?`<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">`:`<span class="vplay">${PLAY}</span>`}<span class="grow"><b>Voir la vidéo</b><span class="sub" style="display:block">${esc(vprov(u))}</span></span></a>`};
 function tVlog(t){
  const ds=days(t),P=photoMap(t),L=items(t,'vlog').sort((a,b)=>(b.day||'').localeCompare(a.day||'')||(b.t||0)-(a.t||0));
- if(!L.length)return `<div class="welcome"><h2>Le journal de votre voyage</h2><p class="sub">Gardez vos souvenirs au même endroit : des photos, quelques mots, une note sur 5 et des liens vers vos vidéos. Tout le groupe les voit.</p><button class="btn pri full" data-act="newvlog">Ajouter un premier souvenir</button></div>`;
+ if(!L.length)return `<div class="welcome"><h2>Le journal de votre voyage</h2><p class="sub">Gardez vos souvenirs au même endroit : des photos, quelques mots, et une note sur 5. Tout le groupe les voit.</p><button class="btn pri full" data-act="newvlog">Ajouter un premier souvenir</button></div>`;
  let h=`<button class="card row lostbtn" data-act="book"><span class="ico">${TABI.vlog}</span><span class="grow"><span class="t1">Créer le livret souvenir</span><span class="sub">Un joli PDF avec vos photos, vos notes et vos activités, jour par jour.</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>`,last=null;
  L.forEach(v=>{if(v.day!==last){last=v.day;const i=ds.indexOf(v.day);h+=`<div class="hsec">${i>=0?'Jour '+(i+1)+' · ':''}${esc(v.day?fmtDay(v.day):'Sans date')}</div>`}
   const ph=(v.photos||[]).map(id=>P[id]).filter(Boolean);
   h+=`<article class="vcard">${ph.length?`<div class="vgrid n${Math.min(ph.length,4)}">${ph.slice(0,4).map((p,k)=>`<button class="vph" data-act="viewphoto" data-id="${esc(v.id)}" data-v="${k}" aria-label="Voir la photo ${k+1} sur ${ph.length}"><img src="${photoURL(p)}" alt="" loading="lazy">${k===3&&ph.length>4?`<span class="more">+${ph.length-4}</span>`:''}</button>`).join('')}</div>`:''}
 <div class="vbody"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div class="grow"><div class="t1" style="font-size:17px">${esc(v.title)}</div><div class="sub">${esc(nm(t,v.by))}${v.place?' · '+esc(v.place):''}</div></div>${v.rating?`<span class="stars" role="img" aria-label="Note : ${v.rating} sur 5">${stars(v.rating)}</span>`:''}</div>
-${v.desc?`<p class="vdesc">${esc(v.desc)}</p>`:''}${(v.videos||[]).map(videoLink).join('')}
+${v.desc?`<p class="vdesc">${esc(v.desc)}</p>`:''}
 <button class="link" data-act="editvlog" data-id="${esc(v.id)}" style="align-self:flex-start;min-height:36px;padding:0">Modifier</button></div></article>`});
  return h}
 function openVlog(v){const t=curT(),d0=today(),ds=days(t);
@@ -939,8 +979,8 @@ money:['Argent : les dépenses du groupe','Fini les calculs : l’appli sait qui
  ['Les quatre sections',['Budget : ce que vous avez dépensé au total, par personne, par jour et par catégorie, et ce qu’il reste sur votre budget (à fixer dans les réglages du voyage).','Dépenses : la liste de tout ce qui a été payé. Touche une dépense pour la modifier.','Convertir : une calculatrice de monnaie.','Soldes : qui doit combien à qui. « Pour tout régler » propose le moins de remboursements possible.']],
  ['Rembourser',['Quand quelqu’un rembourse, touche « C’est payé » : les soldes se mettent à jour pour tout le monde.','« Copier le bilan » te permet de l’envoyer dans la conversation du groupe.']]]],
 vlog:['Vlog : vos souvenirs','Le journal du voyage, que tout le groupe remplit ensemble.',[
- ['Ajouter un souvenir',['Jusqu’à 10 photos, quelques mots, une note sur 5 et des liens vers vos vidéos (YouTube, TikTok, Instagram…).','Tout le groupe voit les souvenirs des autres.','Les photos sont réduites automatiquement pour que l’appli reste rapide.']],
- ['Le livret souvenir',['À la fin, « Créer le livret souvenir » fait un joli PDF avec vos photos, vos notes et vos activités, jour par jour.','Tu peux le garder, le partager ou l’imprimer.']]]]};
+ ['Ajouter un souvenir',['Jusqu’à 10 photos, quelques mots, et une note sur 5.','Tout le groupe voit les souvenirs des autres.','Les photos sont réduites automatiquement pour que l’appli reste rapide.']],
+ ['Le livret souvenir',['À la fin, « Créer le livret souvenir » fait un joli PDF avec vos photos, vos notes et vos activités, jour par jour, plus les trophées du voyage, le budget et vos hébergements.','« Personnaliser le livret » permet de changer le titre, les couleurs, la photo de couverture, le message de la fin et les pages à garder.','Tu peux le garder, le partager ou l’imprimer.']]]]};
 HELP.home=['Escale : comment ça marche','Organise un voyage de groupe : le programme, la carte, les réservations et les dépenses, partagés entre amis.',[
  ['Commencer',['Créer un voyage : nom, destination, dates et voyageurs. Si tu visites plusieurs pays, ajoute les villes dans les réglages du voyage.','Voir un voyage exemple : pour tout essayer sans rien enregistrer.']],
  ['Voyager à plusieurs',['Inviter ton groupe : dans un voyage, « Inviter » te donne un lien à envoyer dans la conversation du groupe. Personne n’a de compte à créer.','Rejoindre : touche le lien reçu, ou colle-le dans « Rejoindre ou récupérer avec un lien ».']],
@@ -1062,7 +1102,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
 <div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
-<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button><div class="book">${bookHtml(t)}</div><button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
+${bkPanel(t)}<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button>${bookHtml(t)}<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
  if(s.type==='org')return orgHtml(t,s,wrap,cancel);
  if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
   return `<div class="ov viewer" data-act="close"><div class="vwin" role="dialog" aria-modal="true" aria-label="Photo ${k+1} sur ${ph.length}"><img src="${photoURL(ph[k])}" alt="${esc(v.title)}"><div class="vnav"><button type="button" class="btn sm" data-act="phprev" ${k<=0?'disabled':''}>Précédente</button><span>${k+1} / ${ph.length}</span><button type="button" class="btn sm" data-act="phnext" ${k>=ph.length-1?'disabled':''}>Suivante</button></div><button type="button" class="btn sm" data-act="close">Fermer</button></div></div>`}
@@ -1076,10 +1116,6 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
 <div class="f" style="font-size:14px;font-weight:600">Photos (${all.length}/10)</div>
 <div class="pgrid">${all.map(p=>`<div class="pth"><img src="${p.src}" alt=""><button type="button" data-act="rmphoto" data-id="${esc(p.id)}" aria-label="Retirer cette photo">×</button></div>`).join('')}
 ${all.length<10?`<label class="padd${s.busy?' busy':''}"><input type="file" accept="image/*" multiple data-file="vlog" hidden ${s.busy?'disabled':''}><b>${s.busy?'…':'+'}</b><span>${s.busy?'Préparation':'Ajouter'}</span></label>`:''}</div>
-<div class="f" style="font-size:14px;font-weight:600">Vidéos</div>
-${x.videos.map((u,i)=>`<div class="row" style="gap:8px"><span class="grow sub" style="overflow-wrap:anywhere">${esc(vprov(u))} · ${esc(u)}</span><button type="button" class="btn sm" data-act="rmvid" data-v="${i}">Retirer</button></div>`).join('')}
-${x.videos.length<5?`<div class="addrow"><input type="url" id="vidurl" placeholder="Lien YouTube, TikTok, Instagram…" aria-label="Lien de la vidéo" inputmode="url"><button type="button" class="btn dark" data-act="addvid">Ajouter</button></div>
-<div class="sub">Publie ta vidéo sur YouTube (non répertoriée), TikTok, Instagram ou Google Photos, puis colle le lien ici.</div>`:''}
 ${err}<button class="btn pri" type="submit" ${s.busy?'disabled':''}>${s.isNew?'Publier le souvenir':'Enregistrer'}</button>
 ${s.isNew?'':`<button type="button" class="btn danger" data-act="delvlog">Supprimer le souvenir</button>`}${cancel}`)}
  if(s.type==='links')return wrap('Mes liens',`<div class="sub">Copie ce texte (appui long) et garde-le dans tes notes ou envoie-le-toi.</div><textarea rows="10" readonly style="font-size:14px">${esc(s.text)}</textarea>${cancel}`);
@@ -1190,14 +1226,15 @@ function submitSheet(){const s=V.sheet,t=curT(),x=s.x,bad=m=>{s.err=m;paintSheet
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.form;
  if(f==='sheet')return submitSheet();
  if(f==='todo'){const t=curT(),inp=$('#todo'),v=(inp.value||'').trim();if(!v)return;Save.item(t.id,{id:uid(),type:'todo',text:v,done:false,t:Date.now()});setTimeout(()=>{const i=$('#todo');if(i)i.focus()},0)}});
-document.addEventListener('input',e=>{if(e.target.id==='conv'){CV.amt=e.target.value;const t=curT(),o=t&&convOut(t),c=$('#cout');if(o&&c)c.textContent=o.txt;return}
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('bcust')&&V.sheet)V.sheet.open=e.target.open},true);
+document.addEventListener('input',e=>{if(e.target.dataset.bk&&e.target.type!=='checkbox')return bkInput(e.target);if(e.target.id==='conv'){CV.amt=e.target.value;const t=curT(),o=t&&convOut(t),c=$('#cout');if(o&&c)c.textContent=o.txt;return}
  const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;const x=s.x;
  if(el.dataset.k&&el.tagName!=='SELECT')x[el.dataset.k]=el.value;
  else if(el.dataset.pp)x.people[+el.dataset.pp].name=el.value;
  else if(el.dataset.sg!==undefined&&el.tagName!=='SELECT')x.stops[+el.dataset.sg][el.dataset.sk]=el.value;
  else if(el.dataset.part)x.partsTxt[el.dataset.part]=el.value;
  const l=$('#left');if(l)l.textContent=leftTxt()});
-document.addEventListener('change',e=>{if(e.target.dataset.phr&&V.sheet&&V.sheet.type==='phr'){V.sheet={type:'phr',l:e.target.value};paintSheet();return}
+document.addEventListener('change',e=>{if(e.target.dataset.bk==='page')return bkInput(e.target);if(e.target.dataset.phr&&V.sheet&&V.sheet.type==='phr'){V.sheet={type:'phr',l:e.target.value};paintSheet();return}
  if(e.target.dataset.file==='import'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importTrip(f);return}
  if(e.target.dataset.cv){const t=curT();convPair(t);CV[e.target.dataset.cv]=e.target.value;lsSet('escale-conv-'+t.id,[CV.from,CV.to]);render();return}
  const s=V.sheet,el=e.target;if(!s||!el.closest('.sheet'))return;
@@ -1243,9 +1280,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='newvlog')openVlog(null);
  else if(a==='editvlog')openVlog(find());
  else if(a==='star'){const n=+b.dataset.v;V.sheet.x.rating=V.sheet.x.rating===n?0:n;paintSheet()}
- else if(a==='addvid'){const inp=$('#vidurl'),u=(inp&&inp.value||'').trim();let ok=false;try{ok=/^https?:$/.test(new URL(u).protocol)}catch(err){}
-  if(!ok){V.sheet.err='Colle un lien complet qui commence par https://';paintSheet();return}V.sheet.err='';V.sheet.x.videos.push(u);paintSheet()}
- else if(a==='rmvid'){V.sheet.x.videos.splice(+b.dataset.v,1);paintSheet()}
  else if(a==='rmphoto'){const x=V.sheet.x;if(x.photos.includes(id)){if(!x.removed.includes(id))x.removed.push(id);x.photos=x.photos.filter(p=>p!==id)}else x.newPhotos=x.newPhotos.filter(p=>p.id!==id);paintSheet()}
  else if(a==='viewphoto'){V.sheet={type:'photo',vid:id,k:+b.dataset.v};paintSheet()}
  else if(a==='phprev'){V.sheet.k--;paintSheet()}
@@ -1260,6 +1294,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='phr'){V.sheet={type:'phr',l:b.dataset.v};paintSheet()}
  else if(a==='savelinks')saveLinks();
  else if(a==='book')openBook();
+ else if(a==='bktheme'||a==='bkcover'){const o=bkGet(t);o[a==='bktheme'?'theme':'cover']=b.dataset.v;bkSet(t,o);bkRefresh()}
+ else if(a==='bkreset'){lsSet('escale-book-'+t.id,{});V.sheet.open=true;paintSheet();toast('Livret remis comme au début.')}
  else if(a==='bookprint')printBook(t);
  else if(a==='export')exportTrip(t);
  else if(a==='org')openOrg(t);
