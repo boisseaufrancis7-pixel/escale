@@ -816,7 +816,7 @@ async function printBook(t){let r=document.getElementById('printroot');if(!r){r=
  try{await document.fonts.ready}catch(e){}await Promise.all([...r.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
  const done=()=>{document.title=old;r.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);
  if(NATIVE){toast('Préparation du livret…');try{const r=await nat().savePdf({name:'Carnet de voyage - '+t.name});done();toast(r&&r.saved?'Livret enregistré dans tes Téléchargements.':'Livret prêt : choisis où l’enregistrer.')}
-  catch(e){try{await nat().print({name:'Carnet de voyage - '+t.name});done()}catch(e2){done();toast('Impossible d’enregistrer le livret sur cet appareil.')}}return}
+  catch(e){const why=x=>String(x&&(x.code?x.code+' : ':'')+(x&&x.message||x)).slice(0,160);try{await nat().print({name:'Carnet de voyage - '+t.name});done()}catch(e2){done();toast('Impossible d’enregistrer le livret. Détail : '+why(e)+' / '+why(e2))}}return}
  try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
 function nat(){return window.Capacitor.registerPlugin('EscaleNative')}
 
@@ -1146,7 +1146,7 @@ function render(){if(DRAG.on){DRAG.later=true;return}refreshSplash();const r=rou
  {const k=(r||'home')+'|'+(t?V.tab||'':''),A=$('#app');if(k!==V.animKey){V.animKey=k;A.classList.add('anim');clearTimeout(V.animT);V.animT=setTimeout(()=>A.classList.remove('anim'),1200)}}
  if(cf){const i=$('#conv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}} if(!V.sheet)$('#sheet').innerHTML='';paintToast();if(t&&V.tab==='map'&&St.items[t.id]){mountMap(t);const dc=document.querySelector('.daychips'),c=dc&&dc.querySelector('[aria-pressed=true]');if(c)dc.scrollLeft=c.offsetLeft-dc.clientWidth/2+c.clientWidth/2}}
 function paintSheet(){if(!V.sheet||V.sheet.type!=='lost')stopLost();else setTimeout(paintDir,0);const had=document.activeElement&&document.activeElement.closest('.sheet');$('#sheet').innerHTML=sheetHtml();if(V.sheet&&!had){const f=$('#sheet input:not([type=checkbox]),#sheet .btn');if(f)f.focus(V.sheet.type==='help'?{preventScroll:true}:undefined)}}
-let tt;function toast(msg,undo){V.toast={msg,undo};paintToast();clearTimeout(tt);tt=setTimeout(()=>{V.toast=null;paintToast()},6000)}
+let tt;function toast(msg,undo){V.toast={msg,undo};paintToast();clearTimeout(tt);tt=setTimeout(()=>{V.toast=null;paintToast()},String(msg).length>80?15000:6000)}
 function paintToast(){$('#toast').innerHTML=V.toast?`<div class="toast"><span>${esc(V.toast.msg)}</span>${V.toast.undo?'<button data-act="undo">Annuler</button>':''}</div>`:''}
 const fmtIn=c=>(c/100).toFixed(2).replace('.',',');
 
