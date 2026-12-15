@@ -202,7 +202,7 @@ const DOCK={vol:['Vol',I.plane],hotel:['Hébergement',I.bed],auto:['Location d�
 const V={tab:null,sub:'list',sheet:null,toast:null};
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('t-')?h.slice(2):''};
 const curT=()=>{const r=route();if(r==='demo'){if(!tripMap.demo)buildDemo();return tripMap.demo}return St.trips.find(t=>t.id===r)};
-const APPV='49';
+const APPV='50';
 const modeLine=()=>(St.mode==='fb'?'Synchronisé en direct avec les autres voyageurs. ':'')+'Version '+APPV+(NATIVE?' · app de test':'');
 function notes(){let h='';if(inApp)h+=`<div class="note warn stack" role="alert"><div><b>Tu es dans le navigateur d’une autre appli</b> (Messenger, Facebook…). Le voyage ne sera pas gardé dans ton Escale.</div>${isAndroid?`<a class="btn pri" href="${esc(chromeLink(route()))}">Ouvrir dans Chrome</a>`:`<div>Touche <b>⋯</b> en haut, puis <b>Ouvrir dans Safari</b>.</div>`}</div>`;if(St.offline)h+=`<div class="note">Hors ligne : tes ajouts seront envoyés au retour du réseau.</div>`;if(St.mode==='local')h+=`<div class="note">Mode essai : les voyages restent sur cet appareil. Configure Firebase pour les partager.</div>`;if(St.err)h+=`<div class="note warn" role="alert">${esc(St.err)}</div>`;if(St.slow)h+=`<div class="note warn">Les données ne répondent pas encore. Vérifie ta connexion.</div>`;if(St.ro)h+=`<div class="note warn">Lecture seule : demande au propriétaire de t’inviter comme éditeur.</div>`;return h}
 
@@ -808,6 +808,7 @@ function bkPanel(t){const o=bkGet(t),P=photoMap(t),ph=[];items(t,'vlog').forEach
 <div class="f">Couleurs<div class="bkthemes">${BKT.map(([k,l,c])=>`<button type="button" class="bkth" data-act="bktheme" data-v="${k}" aria-pressed="${o.theme===k}"><i style="background:${c}"></i>${l}</button>`).join('')}</div></div>
 ${ph.length?`<div class="f">Photo de couverture<div class="bkcovers"><button type="button" class="bkcv auto" data-act="bkcover" data-v="" aria-pressed="${!o.cover}">Auto</button>${ph.slice(0,40).map(id=>`<button type="button" class="bkcv" data-act="bkcover" data-v="${esc(id)}" aria-pressed="${o.cover===id}"><img src="${photoURL(P[id])}" alt="Photo"></button>`).join('')}</div></div>`:''}
 <div class="f">Pages du livret${BKP.map(([k,l])=>`<label class="ck"><input type="checkbox" data-bk="page" value="${k}" ${(o.off||[]).includes(k)?'':'checked'}> ${l}</label>`).join('')}</div>
+<button type="button" class="btn pri" data-act="bkdone">Voir le résultat</button>
 <button type="button" class="btn" data-act="bkreset">Remettre le livret comme au début</button>
 <div class="sub">Ces choix sont gardés sur ce téléphone.</div></div></details>`}
 async function printBook(t){let r=document.getElementById('printroot');if(!r){r=document.createElement('div');r.id='printroot';document.body.appendChild(r)}
@@ -1303,6 +1304,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='savelinks')saveLinks();
  else if(a==='book')openBook();
  else if(a==='bktheme'||a==='bkcover'){const o=bkGet(t);o[a==='bktheme'?'theme':'cover']=b.dataset.v;bkSet(t,o);bkRefresh()}
+ else if(a==='bkdone'){V.sheet.open=false;const d=document.querySelector('.bcust');if(d)d.open=false;const bx=document.querySelector('.lost .book');if(bx)bx.scrollIntoView({behavior:'smooth',block:'start'});toast('Livret mis à jour.')}
  else if(a==='bkreset'){lsSet('escale-book-'+t.id,{});V.sheet.open=true;paintSheet();toast('Livret remis comme au début.')}
  else if(a==='bookprint')printBook(t);
  else if(a==='export')exportTrip(t);
