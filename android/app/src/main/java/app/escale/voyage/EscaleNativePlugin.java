@@ -1,9 +1,15 @@
 package app.escale.voyage;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.print.EscalePdfWriter;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.print.PageRange;
@@ -18,7 +24,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** Petites fonctions Android pour Escale : imprimer / enregistrer en PDF, et partager. */
@@ -84,6 +93,75 @@ public class EscaleNativePlugin extends Plugin {
             call.resolve(new JSObject());
         } catch (Exception e) {
             call.reject("shareFile", e);
+        }
+    }
+
+    /** Fabrique le PDF de la page (style impression), le range dans Téléchargements et ouvre le partage. */
+    @PluginMethod
+    public void savePdf(PluginCall call) {
+        String raw = call.getString("name", "Escale");
+        final String name = raw.replaceAll("[\\\\/:*?\"<>|]+", "").trim() + ".pdf";
+        getActivity().runOnUiThread(() -> {
+            try {
+                File dir = new File(getContext().getCacheDir(), "partage");
+                dir.mkdirs();
+                File f = new File(dir, name);
+                PrintAttributes attrs = new PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.NA_LETTER)
+                        .setResolution(new PrintAttributes.Resolution("pdf", "pdf", 600, 600))
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build();
+                PrintDocumentAdapter adapter = getBridge().getWebView().createPrintDocumentAdapter(name);
+                EscalePdfWriter.write(adapter, attrs, f, new EscalePdfWriter.Done() {
+                    @Override
+                    public void ok(File file) {
+                        boolean saved = copyToDownloads(file, name);
+                        try {
+                            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                            Intent i = new Intent(Intent.ACTION_SEND);
+                            i.setType("application/pdf");
+                            i.putExtra(Intent.EXTRA_STREAM, uri);
+                            i.putExtra(Intent.EXTRA_SUBJECT, name);
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            Intent ch = Intent.createChooser(i, "Partager le livret");
+                            ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            getActivity().startActivity(ch);
+                        } catch (Exception ignored) {}
+                        JSObject r = new JSObject();
+                        r.put("saved", saved);
+                        call.resolve(r);
+                    }
+
+                    @Override
+                    public void fail(String why) {
+                        call.reject("pdf: " + why);
+                    }
+                });
+            } catch (Exception e) {
+                call.reject("pdf", e);
+            }
+        });
+    }
+
+    private boolean copyToDownloads(File file, String name) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return false;
+            try (InputStream in = new FileInputStream(file); OutputStream out = cr.openOutputStream(u)) {
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 }

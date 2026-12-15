@@ -815,7 +815,8 @@ async function printBook(t){let r=document.getElementById('printroot');if(!r){r=
  r.innerHTML=bookHtml(t);const old=document.title;document.title='Carnet de voyage - '+t.name;
  try{await document.fonts.ready}catch(e){}await Promise.all([...r.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
  const done=()=>{document.title=old;r.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);
- if(NATIVE){try{await nat().print({name:'Carnet de voyage - '+t.name})}catch(e){toast('Impossible d’ouvrir l’impression sur cet appareil.')}return done()}
+ if(NATIVE){toast('Préparation du livret…');try{const r=await nat().savePdf({name:'Carnet de voyage - '+t.name});done();toast(r&&r.saved?'Livret enregistré dans tes Téléchargements.':'Livret prêt : choisis où l’enregistrer.')}
+  catch(e){try{await nat().print({name:'Carnet de voyage - '+t.name});done()}catch(e2){done();toast('Impossible d’enregistrer le livret sur cet appareil.')}}return}
  try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
 function nat(){return window.Capacitor.registerPlugin('EscaleNative')}
 
@@ -1110,7 +1111,7 @@ ${s.isNew?'':`<button type="button" class="btn danger" data-act="delitem">Suppri
  if(s.type==='install')return wrap('Installer Escale sur ton iPhone',installHtml());
  if(s.type==='phr')return wrap('Phrases utiles',phrHtml(t,s.l));
  if(s.type==='book')return `<div class="lost" role="dialog" aria-modal="true" aria-label="Livret souvenir"><div class="lostin" style="max-width:780px"><div class="row" style="justify-content:space-between"><h2>Livret souvenir</h2><button type="button" class="btn" data-act="close">Fermer</button></div>
-<div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », puis ${NATIVE?'en haut':'dans Chrome'} choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.</div>
+<div class="sub">Voici l’aperçu. Touche « Enregistrer en PDF », ${NATIVE?'le livret est rangé dans tes <b>Téléchargements</b> et tu peux le partager.':'puis dans Chrome choisis <b>Enregistrer au format PDF</b> comme imprimante et touche le bouton PDF.'}</div>
 ${bkPanel(t)}<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button>${bookHtml(t)}<button type="button" class="btn pri" data-act="bookprint">Enregistrer en PDF</button></div></div>`;
  if(s.type==='org')return orgHtml(t,s,wrap,cancel);
  if(s.type==='photo'){const P=photoMap(t),v=items(t,'vlog').find(x=>x.id===s.vid),ph=v?(v.photos||[]).map(id=>P[id]).filter(Boolean):[];if(!ph.length)return '';const k=Math.max(0,Math.min(s.k,ph.length-1));s.k=k;
