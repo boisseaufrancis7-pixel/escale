@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "600323727391",
+    "project_id": "escale-dev-f553c",
+    "storage_bucket": "escale-dev-f553c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:600323727391:android:f8bef14dcde0dc14f5f52a",
+        "android_client_info": {
+          "package_name": "app.escale.voyage"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "600323727391-epnoc50palrrnudskvn040k16i0r36jo.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.escale.voyage",
+            "certificate_hash": "be3105bf72ba7397ad7a65316e02aa7c5386f35f"
+          }
+        },
+        {
+          "client_id": "600323727391-dvruecins17prj32d352g8kbo85c4qnn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQgxzr4Ls8AsGmfaepjGRLj5RtJUTt0-Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "600323727391-dvruecins17prj32d352g8kbo85c4qnn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
