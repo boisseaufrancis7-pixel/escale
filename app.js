@@ -818,7 +818,9 @@ async function printBook(t){let r=document.getElementById('printroot');if(!r){r=
  if(NATIVE){toast('Préparation du livret…');try{const r=await nat().savePdf({name:'Carnet de voyage - '+t.name});done();toast(r&&r.saved?'Livret enregistré dans tes Téléchargements.':'Livret prêt : choisis où l’enregistrer.')}
   catch(e){const why=x=>String(x&&(x.code?x.code+' : ':'')+(x&&x.message||x)).slice(0,160);try{await nat().print({name:'Carnet de voyage - '+t.name});done()}catch(e2){done();toast('Impossible d’enregistrer le livret. Détail : '+why(e)+' / '+why(e2))}}return}
  try{window.print()}catch(e){done();toast('Impossible d’ouvrir l’impression sur cet appareil.')}}
-function nat(){return window.Capacitor.registerPlugin('EscaleNative')}
+// Appel direct au code Android (l'app n'a pas @capacitor/core : on passe par le pont natif de Capacitor).
+const natCall=(pl,m,o)=>window.Capacitor.nativePromise(pl,m,o||{});
+function nat(){return new Proxy({},{get:(_,m)=>o=>natCall('EscaleNative',m,o)})}
 
 /* ---------- Sauvegarde (fichier) et import ---------- */
 const TRIP_KEYS=['name','dest','start','end','people','home','cur','rate','rateAuto','rateDate','budget','created','geo','lat','lng'];
@@ -1380,7 +1382,7 @@ handleHash();
 function openJoinUrl(url){const m=String(url||'').match(/join[-=]([a-z0-9]{16,})/i);if(!m)return;const id=m[1];
  const sp=document.getElementById('splash');if(sp){sp.remove();document.documentElement.classList.remove('splashing')}
  V.sheet=null;paintSheet();joinTrip(id);if(location.hash==='#t-'+id)render();else location.hash='t-'+id}
-if(NATIVE){try{const CA=window.Capacitor.registerPlugin('App');CA.addListener('appUrlOpen',e=>openJoinUrl(e&&e.url));CA.getLaunchUrl().then(r=>{if(r&&r.url)openJoinUrl(r.url)}).catch(()=>{})}catch(e){}}
+if(NATIVE){try{window.Capacitor.nativeCallback('App','addListener',{eventName:'appUrlOpen'},d=>openJoinUrl(d&&d.url));natCall('App','getLaunchUrl').then(r=>{if(r&&r.url)openJoinUrl(r.url)}).catch(()=>{})}catch(e){}}
 openSplash();
 render();
 if(configured)startFirebase();else startLocal();
