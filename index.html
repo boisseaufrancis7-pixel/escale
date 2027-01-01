@@ -584,13 +584,28 @@ div.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .tool b{font-size:15px;line-height:1.2}
 .tool span{font-size:12.5px;line-height:1.3;color:var(--mut)}
 @media (prefers-reduced-motion: reduce){.pass{animation:none}}
+/* ---------- Listes plus compactes (niveau 2 « moyen ») ---------- */
+.wrap .it,.wrap .exp{font-size:14px;line-height:1.35}
+.wrap .it{padding:6px 0;gap:9px}.wrap .exp{padding:8px 2px}
+.wrap .it .sub,.wrap .exp .sub,.wrap .it small,.wrap .exp small,.wrap .it span:not(.t1):not(.time),.wrap .exp span:not(.t1){font-size:12.5px}
+.wrap .it>*,.wrap .exp>*{line-height:1.35}
+.wrap .chk{width:32px;height:32px;border-radius:8px}
+.wrap .time{font-size:13px}
+/* ---------- Cartes de voyage plus petites (niveau 2) ---------- */
+.passes{gap:10px}.pass{border-radius:17px}
+.pass .ptop{padding:12px 16px 10px}.pass .pttl b{font-size:17.2px}
+.pass .pcd{font-size:12px;padding:3px 9px}.pass .proute{margin-top:10px}
+.pass .ppt small{font-size:10px}.pass .ppt strong{font-size:15.8px}.pass .pline{height:20px}
+.pass .pline svg{width:16px;height:16px;top:-4px}
+.pass .pstub{padding:9px 16px 10px;font-size:12.4px}
+.pass .pbig{font-size:21.6px}.pass .pbig span{font-size:12.4px}
 </style>
 </head>
 <body>
 <main id="app"><div class="band"><div class="bin"><div class="brand">Escale</div><p class="tag">Chargement…</p></div></div></main>
 <div id="sheet"></div><div id="toast" aria-live="polite"></div>
 <script>setTimeout(function(){if(window.__escaleOK)return;var m=document.getElementById('app');if(m)m.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui;max-width:560px;margin:auto"><h2 style="margin-top:0">Escale n\u2019a pas pu d\u00e9marrer</h2><p>Ouvre l\u2019appli depuis son adresse en ligne (https://\u2026), pas depuis un fichier t\u00e9l\u00e9charg\u00e9.</p></div>'},5000)</script>
-<script src="firebase-config.js?v=50"></script>
-<script src="app.js?v=50"></script>
+<script src="firebase-config.js?v=51"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

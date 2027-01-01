@@ -1,4 +1,7 @@
 Icônes d'Escale (dossier icons/escale)
+
+bed, car, map, money, pin, plan, plane, prep, rec, tick, today, vlog : dessins originaux faits pour Escale.
+import, join, save :
 Basées sur Fluent Emoji de Microsoft (https://github.com/microsoft/fluentui-emoji),
 modifiées pour Escale (couleurs, tuiles et détails ajoutés). Licence d'origine ci-dessous.
 
